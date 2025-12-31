@@ -1,38 +1,48 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload, LogOut, Trash2, Download, FileText, File, Calendar } from 'lucide-react';
+import { Upload, LogOut, Trash2, Download, FileText, File, Calendar, BookOpen, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../components/Toast';
-import { supabase, Document } from '../lib/supabase';
+
+interface Document {
+  id: string;
+  user_id: string;
+  filename: string;
+  file_path: string;
+  file_size: number;
+  file_type: string;
+  uploaded_at: string;
+  created_at: string;
+}
 
 const ALLOWED_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png', 'image/gif'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-export function DashboardPage() {
+export default function DashboardPage() {
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { user, signOut, token } = useAuth();
+  const { isDark, toggleDarkMode } = useTheme();
   const { addToast } = useToast();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const API = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
   useEffect(() => {
     loadDocuments();
-  }, [user]);
+  }, [user, token]);
 
   const loadDocuments = async () => {
-    if (!user) return;
-
+    if (!token) return;
     try {
-      const { data, error } = await supabase
-        .from('documents')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
+      const res = await fetch(`${API}/api/documents`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
       setDocuments(data || []);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to load documents';
@@ -59,38 +69,25 @@ export function DashboardPage() {
       return;
     }
 
-    if (!user) return;
+    if (!token) return;
 
     setUploading(true);
 
     try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${user.id}/${Date.now()}.${fileExt}`;
+      const formData = new FormData();
+      formData.append('file', file);
 
-      const { error: uploadError } = await supabase.storage
-        .from('documents')
-        .upload(fileName, file);
+      const res = await fetch(`${API}/api/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
 
-      if (uploadError) throw uploadError;
+      if (!res.ok) throw new Error(await res.text());
 
-      const { data: dbData, error: dbError } = await supabase
-        .from('documents')
-        .insert({
-          user_id: user.id,
-          filename: file.name,
-          file_path: fileName,
-          file_size: file.size,
-          file_type: file.type,
-        })
-        .select()
-        .maybeSingle();
-
-      if (dbError) throw dbError;
-
-      if (dbData) {
-        setDocuments((prev) => [dbData, ...prev]);
-        addToast('Document uploaded successfully!', 'success');
-      }
+      const dbData = await res.json();
+      setDocuments((prev) => [dbData, ...prev]);
+      addToast('Document uploaded successfully!', 'success');
 
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -131,19 +128,14 @@ export function DashboardPage() {
   };
 
   const deleteDocument = async (doc: Document) => {
+    if (!token) return;
     try {
-      const { error: storageError } = await supabase.storage
-        .from('documents')
-        .remove([doc.file_path]);
+      const res = await fetch(`${API}/api/documents/${doc.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-      if (storageError) throw storageError;
-
-      const { error: dbError } = await supabase
-        .from('documents')
-        .delete()
-        .eq('id', doc.id);
-
-      if (dbError) throw dbError;
+      if (!res.ok) throw new Error(await res.text());
 
       setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
       addToast('Document deleted successfully', 'success');
@@ -154,14 +146,16 @@ export function DashboardPage() {
   };
 
   const downloadDocument = async (doc: Document) => {
+    if (!token) return;
     try {
-      const { data, error } = await supabase.storage
-        .from('documents')
-        .download(doc.file_path);
+      const res = await fetch(`${API}/api/documents/${doc.id}/download`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-      if (error) throw error;
+      if (!res.ok) throw new Error(await res.text());
 
-      const url = URL.createObjectURL(data);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = doc.filename;
@@ -205,29 +199,48 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
-      <nav className="bg-white border-b border-slate-200 shadow-sm">
+    <div className={`min-h-screen ${isDark ? 'bg-slate-950' : 'bg-gradient-to-br from-slate-50 to-slate-100'}`}>
+      <nav className={`${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'} border-b shadow-lg transition-colors`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-3">
-              <FileText className="text-blue-600" size={32} />
-              <h1 className="text-2xl font-bold text-gray-900">DocVault</h1>
+              <div className={`p-2 rounded-lg ${isDark ? 'bg-blue-900 text-blue-400' : 'bg-blue-100 text-blue-600'}`}>
+                <FileText size={28} />
+              </div>
+              <div>
+                <h1 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>DocVault</h1>
+                <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Document Management</p>
+              </div>
             </div>
             <div className="flex items-center gap-4">
-              <span className="text-sm text-gray-600">Welcome, {user?.user_metadata?.full_name || user?.email}</span>
+              <button
+                onClick={() => navigate('/learning')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-gray-700 hover:bg-blue-50'}`}
+              >
+                <BookOpen size={18} />
+                <span className="hidden sm:inline">Learning</span>
+              </button>
+              <button
+                onClick={toggleDarkMode}
+                className={`p-2 rounded-lg transition ${isDark ? 'bg-slate-800 text-yellow-400 hover:bg-slate-700' : 'bg-slate-100 text-yellow-600 hover:bg-slate-200'}`}
+                title="Toggle dark mode"
+              >
+                {isDark ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
+              <span className={`text-sm hidden md:inline ${isDark ? 'text-slate-400' : 'text-gray-600'}`}>Welcome, {user?.full_name || user?.email}</span>
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-slate-100 rounded-lg transition"
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-gray-700 hover:bg-slate-100'}`}
               >
                 <LogOut size={18} />
-                <span>Logout</span>
+                <span className="hidden sm:inline">Logout</span>
               </button>
             </div>
           </div>
         </div>
       </nav>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 ${isDark ? 'text-white' : ''}`}>
         <div
           onDragEnter={handleDrag}
           onDragLeave={handleDrag}

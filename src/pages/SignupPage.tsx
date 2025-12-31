@@ -4,7 +4,7 @@ import { FileText } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../components/Toast';
 
-export function SignupPage() {
+function SignupPage() {
   const navigate = useNavigate();
   const { signUp } = useAuth();
   const { addToast } = useToast();
@@ -153,3 +153,5 @@ export function SignupPage() {
     </div>
   );
 }
+
+export default SignupPage;

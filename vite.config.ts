@@ -23,12 +23,13 @@ export default defineConfig({
         },
       },
     },
-    chunkSizeWarningLimit: 1000,
+    chunkSizeWarningLimit: 600,
     cssCodeSplit: true,
     sourcemap: false,
+    reportCompressedSize: false,
   },
   optimizeDeps: {
-    exclude: ['lucide-react'],
-    include: ['react', 'react-dom', '@supabase/supabase-js'],
+    include: ['react', 'react-dom', '@supabase/supabase-js', 'lucide-react', 'react-router-dom'],
+    exclude: [],
   },
 });

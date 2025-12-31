@@ -198,6 +198,28 @@ npm run build
 npm run preview
 ```
 
+## GitHub Repo: LAVASIOTH
+
+To publish this project to GitHub under the repository name `LAVASIOTH`, you can either use the GitHub web UI or the GitHub CLI. Below are two quick methods — pick whichever fits your environment.
+
+1) Create and push with GitHub CLI (`gh`)
+
+```powershell
+# from project root
+gh repo create LAVASIOTH --public --source=. --remote=origin --push
+```
+
+2) Create repo on GitHub web UI then add remote and push locally
+
+```powershell
+# create a repo named LAVASIOTH on github.com (via browser)
+# then run locally:
+git remote add origin https://github.com/YOUR_USERNAME/LAVASIOTH.git
+git push -u origin main
+```
+
+If you prefer, I can try to run `gh repo create` for you, but that requires the GitHub CLI to be installed and authenticated in your environment. If you want me to attempt it, tell me and I'll run it next.
+
 ### Deploy to Vercel
 See **[GITHUB_SETUP.md](./GITHUB_SETUP.md)** for:
 - GitHub repository setup

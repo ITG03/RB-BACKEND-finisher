@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Upload, LogOut, Trash2, Download, FileText, File, Calendar, BookOpen, Moon, Sun } from 'lucide-react';
+import MarketOverview from '../components/MarketOverview'
+import NewsFeed from '../components/NewsFeed'
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../components/Toast';
@@ -241,6 +243,25 @@ export default function DashboardPage() {
       </nav>
 
       <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 ${isDark ? 'text-white' : ''}`}>
+        {/* Market overview and news */}
+        <section className="mb-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2">
+              {/* MarketOverview shows currency and commodity data */}
+              <React.Suspense fallback={<div>Loading market data…</div>}>
+                {/* lazy import via component file */}
+                {/* @ts-ignore */}
+                <MarketOverview />
+              </React.Suspense>
+            </div>
+            <div>
+              <React.Suspense fallback={<div>Loading news…</div>}>
+                {/* @ts-ignore */}
+                <NewsFeed />
+              </React.Suspense>
+            </div>
+          </div>
+        </section>
         <div
           onDragEnter={handleDrag}
           onDragLeave={handleDrag}

@@ -11,6 +11,7 @@ const SignupPage = lazy(() => import('./pages/SignupPage'));
 const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage'));
 const AdminSignupPage = lazy(() => import('./pages/AdminSignupPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const DocumentsPage = lazy(() => import('./pages/DocumentsPage'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const AdminDocumentView = lazy(() => import('./pages/AdminDocumentView'));
 const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'));
@@ -42,6 +43,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/documents"
+                element={
+                  <ProtectedRoute>
+                    <DocumentsPage />
                   </ProtectedRoute>
                 }
               />

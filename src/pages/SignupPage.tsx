@@ -60,12 +60,12 @@ function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-gradient-to-br from-brand-black via-brand-prussian to-brand-black flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         <Card className="shadow-2xl">
           <div className="mb-6">
-            <h1 className="text-3xl font-bold text-slate-900">LAVASIOTH</h1>
-            <p className="text-slate-600">Create your account</p>
+            <h1 className="text-3xl font-bold text-brand-prussian dark:text-brand-white">RB COMMONWEALTH</h1>
+            <p className="text-brand-prussian/70 dark:text-brand-alabaster/70">Create your account</p>
           </div>
 
           <Form onSubmit={handleSubmit}>
@@ -117,9 +117,9 @@ function SignupPage() {
               {loading ? 'Creating Account...' : 'Sign Up'}
             </Button>
 
-            <div className="text-center text-sm text-slate-600">
+            <div className="text-center text-sm text-brand-prussian/70 dark:text-brand-alabaster/70">
               Already have an account?{' '}
-              <Link to="/login" className="text-sky-600 hover:text-sky-700 font-semibold">
+              <Link to="/login" className="text-brand-orange hover:text-brand-orange/80 font-semibold">
                 Sign in
               </Link>
             </div>

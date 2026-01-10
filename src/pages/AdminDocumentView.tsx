@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { Download, Edit2, ArrowLeft } from 'lucide-react';
+import Navbar from '../components/Navbar';
 
 interface Document {
   id: string;
@@ -16,6 +18,7 @@ interface Document {
 export default function AdminDocumentView() {
   const { id } = useParams();
   const { token } = useAuth();
+  const { isDark } = useTheme();
   const { addToast } = useToast();
   const [doc, setDoc] = useState<Document | null>(null);
   const [loading, setLoading] = useState(true);
@@ -87,44 +90,86 @@ export default function AdminDocumentView() {
     }
   };
 
-  if (loading) return <div className="p-8 text-center">Loading...</div>;
-  if (!doc) return <div className="p-8">Document not found</div>;
+  if (loading) return <div className={`min-h-screen ${isDark ? 'bg-brand-black text-brand-white' : 'bg-brand-alabaster text-brand-prussian'} p-8 text-center flex items-center justify-center`}>
+    <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-brand-orange"></div>
+  </div>;
+  if (!doc) return <div className={`min-h-screen ${isDark ? 'bg-brand-black text-brand-white' : 'bg-brand-alabaster text-brand-prussian'} p-8 text-center`}>Document not found</div>;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className={`min-h-screen ${isDark ? 'bg-brand-black text-brand-white' : 'bg-brand-alabaster text-brand-prussian'}`}>
+      <Navbar />
+
       <div className="max-w-4xl mx-auto p-6">
         <div className="flex items-center gap-4 mb-6">
-          <Link to="/admin" className="text-sm text-gray-600 hover:underline flex items-center gap-2"><ArrowLeft size={16} />Back</Link>
-          <h1 className="text-xl font-semibold">{doc.filename}</h1>
+          <Link to="/admin" className={`text-sm flex items-center gap-2 hover:text-brand-orange transition-colors ${isDark ? 'text-brand-alabaster/60' : 'text-brand-prussian/60'}`}>
+            <ArrowLeft size={16} />
+            Back to Dashboard
+          </Link>
+          <h1 className="text-xl font-bold tracking-tight">{doc.filename}</h1>
         </div>
 
-        <div className="bg-white rounded-lg p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="text-sm text-gray-600">Uploaded by: {doc.user_id}</div>
+        <div className={`${isDark ? 'bg-brand-prussian/40 border-brand-black' : 'bg-brand-white border-brand-alabaster'} rounded-xl p-6 border shadow-sm`}>
+          <div className="flex items-center justify-between mb-8">
+            <div className={`text-sm ${isDark ? 'text-brand-alabaster/60' : 'text-brand-prussian/60'}`}>
+              Uploaded by: <span className="font-mono font-medium">{doc.user_id}</span>
+            </div>
             <div className="flex items-center gap-2">
-              <button onClick={downloadDocument} className="px-3 py-2 bg-blue-600 text-white rounded-md flex items-center gap-2"><Download size={16} />Download</button>
-              <button onClick={() => setEditing((s) => !s)} className="px-3 py-2 bg-slate-100 rounded-md flex items-center gap-2"><Edit2 size={16} />Edit</button>
+              <button 
+                onClick={downloadDocument} 
+                className="px-4 py-2 bg-brand-orange hover:bg-brand-orange/90 text-brand-black font-semibold rounded-lg flex items-center gap-2 transition-all shadow-sm"
+              >
+                <Download size={18} />
+                Download
+              </button>
+              <button 
+                onClick={() => setEditing((s) => !s)} 
+                className={`px-4 py-2 rounded-lg flex items-center gap-2 transition-colors font-medium ${
+                  isDark ? 'bg-brand-black/40 hover:bg-brand-black text-brand-alabaster' : 'bg-brand-alabaster hover:bg-brand-alabaster/80 text-brand-prussian'
+                }`}
+              >
+                <Edit2 size={18} />
+                Edit
+              </button>
             </div>
           </div>
 
           {editing ? (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Filename</label>
-              <input value={filename} onChange={(e) => setFilename(e.target.value)} className="w-full border rounded-md p-2 mb-4" />
-              <div className="flex gap-2">
-                <button onClick={saveChanges} className="px-4 py-2 bg-blue-600 text-white rounded-md">Save</button>
-                <button onClick={() => setEditing(false)} className="px-4 py-2 bg-slate-100 rounded-md">Cancel</button>
+            <div className="space-y-4 animate-in fade-in duration-300">
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-brand-alabaster/80' : 'text-brand-prussian/80'}`}>Filename</label>
+                <input 
+                  value={filename} 
+                  onChange={(e) => setFilename(e.target.value)} 
+                  className={`w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-brand-orange transition-all ${
+                    isDark ? 'bg-brand-black border-brand-black text-brand-white' : 'bg-brand-white border-brand-alabaster'
+                  }`} 
+                />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button onClick={saveChanges} className="px-6 py-2 bg-brand-prussian dark:bg-brand-orange text-brand-white dark:text-brand-black font-semibold rounded-lg transition-all hover:opacity-90">Save Changes</button>
+                <button onClick={() => setEditing(false)} className={`px-6 py-2 rounded-lg transition-colors font-medium ${
+                  isDark ? 'bg-brand-black/40 hover:bg-brand-black text-brand-alabaster' : 'bg-brand-alabaster hover:bg-brand-alabaster/80 text-brand-prussian'
+                }`}>Cancel</button>
               </div>
             </div>
           ) : (
-            <div>
-              <div className="text-sm text-gray-700 mb-2">Type: {doc.file_type}</div>
-              <div className="text-sm text-gray-700 mb-2">Size: {doc.file_size} bytes</div>
-              <div className="text-sm text-gray-700">Uploaded: {doc.uploaded_at}</div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className={`p-4 rounded-lg ${isDark ? 'bg-brand-black/40' : 'bg-brand-alabaster/30'}`}>
+                <div className={`text-[10px] uppercase tracking-wider font-bold mb-1 opacity-50`}>File Type</div>
+                <div className="font-semibold">{doc.file_type || 'Unknown'}</div>
+              </div>
+              <div className={`p-4 rounded-lg ${isDark ? 'bg-brand-black/40' : 'bg-brand-alabaster/30'}`}>
+                <div className={`text-[10px] uppercase tracking-wider font-bold mb-1 opacity-50`}>File Size</div>
+                <div className="font-semibold">{doc.file_size < 1024 ? doc.file_size + ' B' : (doc.file_size / 1024).toFixed(1) + ' KB'}</div>
+              </div>
+              <div className={`p-4 rounded-lg ${isDark ? 'bg-brand-black/40' : 'bg-brand-alabaster/30'} md:col-span-2`}>
+                <div className={`text-[10px] uppercase tracking-wider font-bold mb-1 opacity-50`}>Upload Date</div>
+                <div className="font-semibold">{new Date(doc.uploaded_at).toLocaleString()}</div>
+              </div>
             </div>
           )}
         </div>
       </div>
     </div>
-  );
+  )
 }

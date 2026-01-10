@@ -6,7 +6,7 @@ A fully-functional admin panel has been successfully implemented for DocVault. A
 
 ---
 
-## 🎯 What You Can Do Now
+##  What You Can Do Now
 
 ### User Management
 - ✅ **View all users** with complete metadata
@@ -130,7 +130,7 @@ AdminUserModal & AdminDocumentsModal
 
 ---
 
-## 📊 Database Schema
+##  Database Schema
 
 ### admin_roles Table
 ```
@@ -203,7 +203,7 @@ Features:
 - 🗑️ Trash = Delete user/document
 - ⬇️ Download = Download document
 - 🔍 Search = Search users
-- ➕ Plus = Create new user
+-  Plus = Create new user
 
 ---
 
@@ -274,7 +274,7 @@ await downloadUserDocument(filePath, filename);
 - Email pattern check is fallback mechanism
 - Database check is primary
 
-### 📊 Performance
+###  Performance
 - User list loads all users (fine for moderate userbase)
 - Search is client-side filtering
 - Document loading happens on-demand
@@ -297,9 +297,9 @@ Possible additions:
 
 ---
 
-## ✨ Key Highlights
+##  Key Highlights
 
-🎯 **Complete CRUD Operations**
+ **Complete CRUD Operations**
 - Create, Read, Update, Delete for users and documents
 
 🔒 **Secure & Protected**
@@ -359,7 +359,7 @@ Your DocVault admin panel is ready to use! You now have:
 - ✅ Secure admin interface
 - ✅ Professional-grade admin panel
 
-Happy administrating! 👨‍💼
+Happy administrating! 👨‍
 
 ---
 

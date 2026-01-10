@@ -39,12 +39,12 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-brand-black via-brand-prussian to-brand-black flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <Card className="shadow-2xl">
+        <Card className="shadow-2xl border-brand-orange/20">
           <div className="mb-6">
-            <h1 className="text-3xl font-bold text-slate-900">Admin Login</h1>
-            <p className="text-slate-600">Secure admin access</p>
+            <h1 className="text-3xl font-bold text-brand-prussian dark:text-brand-white">Admin Login</h1>
+            <p className="text-brand-prussian/70 dark:text-brand-alabaster/70">Secure admin access</p>
           </div>
 
           <Form onSubmit={handleSubmit}>
@@ -70,28 +70,28 @@ export default function AdminLoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-2.5 text-slate-500 hover:text-slate-700"
+                  className="absolute right-3 top-2 text-brand-prussian/50 hover:text-brand-prussian dark:text-brand-alabaster/50 dark:hover:text-brand-white"
                 >
                   {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                 </button>
               </div>
             </FormField>
 
-            <Button type="submit" disabled={loading} className="w-full">
+            <Button type="submit" disabled={loading} className="w-full bg-brand-orange text-brand-black hover:bg-brand-orange/90">
               {loading ? 'Signing in...' : 'Sign In as Admin'}
             </Button>
           </Form>
 
-          <div className="mt-6 pt-6 border-t border-slate-200 text-center text-sm text-slate-600 space-y-3">
+          <div className="mt-6 pt-6 border-t border-brand-alabaster dark:border-brand-black text-center text-sm text-brand-prussian/70 dark:text-brand-alabaster/70 space-y-3">
             <p>
               New admin?{' '}
-              <Link to="/admin/signup" className="text-sky-600 hover:text-sky-700 font-semibold">
+              <Link to="/admin/signup" className="text-brand-orange hover:text-brand-orange/80 font-semibold">
                 Sign up
               </Link>
             </p>
             <p>
               Not admin?{' '}
-              <Link to="/login" className="text-sky-600 hover:text-sky-700 font-semibold">
+              <Link to="/login" className="text-brand-orange hover:text-brand-orange/80 font-semibold">
                 Regular login
               </Link>
             </p>

@@ -3,106 +3,145 @@ description: Repository Information Overview
 alwaysApply: true
 ---
 
-# DocVultVibe Information
+# Beaotodus Repository Information
 
-## Summary
-DocVultVibe is a React-based authentication application built with TypeScript and Vite. It features a modern UI with Tailwind CSS, user authentication via Supabase, and protected routing for dashboard access. The project includes login, signup, and dashboard pages with authentication context management.
+## Repository Summary
+Beaotodus is a secure document management platform featuring a React-based frontend and a dual-backend architecture. It supports cloud deployment via **Supabase** and local development or alternative hosting using a **Node.js/Express** server with **SQLite**. Key features include multi-role authentication (User/Admin), document lifecycle management, real-time commodity market intelligence, and comprehensive audit logging.
 
-## Structure
-```
-src/
-├── main.tsx                 # Application entry point
-├── App.tsx                  # Root component with routing
-├── index.css                # Global styles with Tailwind
-├── pages/
-│   ├── LoginPage.tsx        # Login page component
-│   ├── SignupPage.tsx       # Signup page component
-│   └── DashboardPage.tsx    # Protected dashboard page
-├── components/
-│   ├── ProtectedRoute.tsx   # Route protection component
-│   └── Toast.tsx            # Toast notification component
-├── contexts/
-│   └── AuthContext.tsx      # Authentication context provider
-└── lib/
-    └── supabase.ts          # Supabase client initialization
-```
+## Repository Structure
+- **src/**: Main React frontend application using Vite and TypeScript.
+- **server/**: Local Node.js/Express backend implementation with SQLite.
+- **supabase/**: Database migrations and configuration for Supabase.
+- **public/**: Static assets for the frontend application.
+- **scripts/**: Automation scripts for migrations and deployment.
+- **.github/workflows/**: CI/CD configuration for Vercel and GitHub.
 
-Root configuration files include `vite.config.ts`, `tailwind.config.js`, `tsconfig.json`, `eslint.config.js`, and `postcss.config.js`.
+### Main Repository Components
+- **Frontend (Beaotodus App)**: User interface for document management, market intelligence, and admin administration.
+- **Backend (Beaotodus Server)**: Express server handling local authentication, file storage, and audit log generation.
+- **Intelligence Module**: Integrated components for fetching and analyzing real-time commodity data and news.
 
-## Language & Runtime
-**Language**: TypeScript  
-**TypeScript Version**: 5.5.3  
-**Node.js Package Manager**: npm  
-**Build System**: Vite 6.4.1  
-**React Version**: 18.3.1
+---
 
-## Dependencies
+## Projects
+
+### Frontend (Beaotodus App)
+**Configuration File**: `package.json`, `vite.config.ts`, `tsconfig.json`, `vercel.json`
+
+#### Language & Runtime
+**Language**: TypeScript (^5.5.3) / React (^18.3.1)
+**Build System**: Vite (^6.4.1)
+**Package Manager**: npm
+
+#### Dependencies
 **Main Dependencies**:
-- `react@18.3.1` - UI library
-- `react-dom@18.3.1` - React DOM rendering
-- `react-router-dom@6.20.0` - Client-side routing
-- `@supabase/supabase-js@2.57.4` - Backend authentication and database
-- `lucide-react@0.344.0` - Icon library
+- `react`, `react-router-dom`: Core framework and routing.
+- `antd`: Ant Design UI component library.
+- `@supabase/supabase-js`: Supabase integration.
+- `recharts`: Data visualization for market intelligence.
+- `lucide-react`: Icon set.
+- `tailwindcss`: Utility-first CSS framework.
 
-**Development Dependencies**:
-- `vite@6.4.1` - Build tool and dev server
-- `typescript@5.5.3` - Language
-- `typescript-eslint@8.3.0` - TypeScript linting
-- `eslint@9.9.1` - Code quality
-- `@vitejs/plugin-react@4.3.1` - Vite React plugin
-- `tailwindcss@3.4.1` - Utility-first CSS framework
-- `autoprefixer@10.4.18` - CSS vendor prefixes
-- `postcss@8.4.35` - CSS processing
-- `@types/react@18.3.5` - React type definitions
-- `@types/react-dom@18.3.0` - React DOM type definitions
-
-## Build & Installation
+#### Build & Installation
 ```bash
+# Install dependencies
 npm install
+
+# Start development server
 npm run dev
+
+# Build for production
 npm run build
+
+# Preview production build
 npm run preview
-npm run lint
-npm run typecheck
 ```
 
-**Installation**: Install dependencies with `npm install`
+#### Entry Point
+- `src/main.tsx`
 
-**Development Server**: Run `npm run dev` for hot module reloading on `http://localhost:5173`
+#### Deployment
+- **Vercel**: Configured for SPA routing and security headers in `vercel.json`.
+- **Environment**: Requires `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 
-**Production Build**: `npm run build` creates optimized bundle in dist folder
+---
 
-**Type Checking**: `npm run typecheck` validates TypeScript without emitting files
+### Backend (Beaotodus Server)
+**Configuration File**: `server/package.json`
 
-**Code Quality**: `npm run lint` runs ESLint on the entire project
+#### Language & Runtime
+**Language**: JavaScript (Node.js)
+**Runtime**: Node.js LTS
+**Package Manager**: npm
 
-## Main Files & Resources
+#### Dependencies
+**Main Dependencies**:
+- `express`, `cors`: Web framework and CORS management.
+- `sqlite3`: Local SQL database.
+- `bcrypt`, `jsonwebtoken`: Password hashing and JWT authentication.
+- `multer`: File upload handling.
+- `axios`, `rss-parser`: Data fetching and news integration.
+- `uuid`: Unique identifier generation.
 
-**Entry Point**: `src/main.tsx` - Renders React app into DOM with StrictMode and CSS imports
+#### Build & Installation
+```bash
+# Navigate to server directory
+cd server
 
-**Application Root**: `src/App.tsx` - Sets up routing with React Router, AuthProvider wrapper, and ToastProvider for notifications
+# Install dependencies
+npm install
 
-**Authentication**: `src/lib/supabase.ts` - Supabase client configured with environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
+# Initialize the SQLite database
+npm run init-db
 
-**Environment Configuration**: `.env` file contains Supabase connection credentials (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY)
+# Start the server
+npm start
+```
 
-**Styling**: `src/index.css` - Tailwind CSS directives and global styles
+#### Main Files & Resources
+- **Entry Point**: `server/index.js`
+- **Database**: `server/db.sqlite`
+- **Storage**: `server/storage/documents/`
+- **Admin Tools**: `server/make_admin.js`, `server/clear_users.js`, `server/list_users.js`
 
-## Configuration Files
+#### Key API Endpoints
+- **Auth**: `/api/signup`, `/api/login`, `/api/admin-signup`, `/api/profile`
+- **Documents**: `/api/upload`, `/api/documents`, `/api/documents/:id`
+- **Intelligence**: `/api/intelligence/search`, `/api/commodities/*`
+- **Audit Logs**: `/api/admin/audit-logs` (Admin-only)
 
-**Vite Configuration** (`vite.config.ts`):
-- React plugin enabled
-- Lucide React excluded from dependency optimization
+---
 
-**TypeScript Configuration** (`tsconfig.json`):
-- References separate configs: `tsconfig.app.json` and `tsconfig.node.json`
+### Database (Supabase / SQLite)
+**Migrations Location**: `supabase/migrations/`
 
-**Tailwind CSS** (`tailwind.config.js`):
-- Scans `index.html` and `src/**/*.{js,ts,jsx,tsx}` for class names
-- Standard theme without extensions
+#### Core Tables
+- `users`: Authentication and profile information.
+- `documents`: Metadata for uploaded files (filename, size, path).
+- `audit_logs`: Detailed tracking of administrative and user actions.
+- `admin_roles`: Role-based access control definitions.
 
-**ESLint** (`eslint.config.js`):
-- Configured with TypeScript and React refresh support
+---
 
-**PostCSS** (`postcss.config.js`):
-- Configured with Tailwind CSS and Autoprefixer
+## Testing & Validation
+
+**Framework**: No automated test suite (Jest/Vitest) is currently configured.
+**Code Quality Tools**:
+- **Linting**: ESLint (`npm run lint`)
+- **Type Checking**: TypeScript compiler (`npm run typecheck`)
+**Manual Validation**: 
+- `test-audit-api.js`: Script for testing audit log endpoints.
+- `generate-test-logs.js`: Script for populating test data.
+- `diagnose-audit.js`: Troubleshooting tool for audit log issues.
+
+**Run Command**:
+```bash
+# Lint frontend
+npm run lint
+
+# Check types
+npm run typecheck
+
+# Test audit API (Server)
+node test-audit-api.js
+```

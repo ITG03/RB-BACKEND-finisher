@@ -6,7 +6,7 @@ A modern, secure document management platform built with **React**, **TypeScript
 ![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-## ✨ Features
+##  Features
 
 - 🔐 **Secure Authentication** - Email/password via Supabase
 - 📁 **Document Management** - Upload, download, delete documents
@@ -15,7 +15,7 @@ A modern, secure document management platform built with **React**, **TypeScript
 - ⚡ **Fast Performance** - Vite build tool for optimal performance
 - 🌙 **Dark Theme** - Eye-friendly dark interface
 - 🔍 **Real-time Search** - Filter documents instantly
-- 📊 **File Management** - View file sizes and upload dates
+-  **File Management** - View file sizes and upload dates
 
 ## 🚀 Quick Start
 
@@ -198,23 +198,23 @@ npm run build
 npm run preview
 ```
 
-## GitHub Repo: LAVASIOTH
+## GitHub Repo: RB COMMONWEALTH
 
-To publish this project to GitHub under the repository name `LAVASIOTH`, you can either use the GitHub web UI or the GitHub CLI. Below are two quick methods — pick whichever fits your environment.
+To publish this project to GitHub under the repository name `RB COMMONWEALTH`, you can either use the GitHub web UI or the GitHub CLI. Below are two quick methods — pick whichever fits your environment.
 
 1) Create and push with GitHub CLI (`gh`)
 
 ```powershell
 # from project root
-gh repo create LAVASIOTH --public --source=. --remote=origin --push
+gh repo create RB COMMONWEALTH --public --source=. --remote=origin --push
 ```
 
 2) Create repo on GitHub web UI then add remote and push locally
 
 ```powershell
-# create a repo named LAVASIOTH on github.com (via browser)
+# create a repo named RB COMMONWEALTH on github.com (via browser)
 # then run locally:
-git remote add origin https://github.com/YOUR_USERNAME/LAVASIOTH.git
+git remote add origin https://github.com/YOUR_USERNAME/RB COMMONWEALTH.git
 git push -u origin main
 ```
 
@@ -235,7 +235,7 @@ See **[GITHUB_SETUP.md](./GITHUB_SETUP.md)** for:
 - ✅ SSL certificates (automatic)
 - ✅ Custom domains
 
-## 📊 Performance
+##  Performance
 
 - **Lighthouse Score:** 90+
 - **Bundle Size:** ~150KB (gzipped)

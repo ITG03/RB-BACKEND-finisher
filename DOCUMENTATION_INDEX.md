@@ -39,7 +39,7 @@ Welcome to the DocVault Admin System documentation. This guide will help you fin
 
 👉 **Perfect for**: Developers and system architects
 
-### 📊 System Summary
+###  System Summary
 **File**: `ADMIN_SYSTEM_COMPLETE.md`
 - Feature summary
 - What was built
@@ -85,11 +85,11 @@ Welcome to the DocVault Admin System documentation. This guide will help you fin
 
 ---
 
-## 🎯 Find What You Need
+##  Find What You Need
 
 ### By Role
 
-**👨‍💼 As an Admin User**
+**👨‍ As an Admin User**
 → Start with `ADMIN_QUICKSTART.md`  
 → Then use `ADMIN_GUIDE.md` for detailed features  
 → Check `ADMIN_GUIDE.md` troubleshooting section for issues
@@ -229,7 +229,7 @@ Welcome to the DocVault Admin System documentation. This guide will help you fin
 
 ---
 
-## 🎯 Common Questions
+##  Common Questions
 
 ### "How do I create a user?"
 → See: `ADMIN_GUIDE.md` - "Create New User"
@@ -277,7 +277,7 @@ project-root/
 
 ---
 
-## ✨ Summary
+##  Summary
 
 This documentation package provides everything you need to:
 - ✅ Get started with the admin system

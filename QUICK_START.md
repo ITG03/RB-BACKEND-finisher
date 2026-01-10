@@ -58,7 +58,7 @@ npm run preview     # Test build locally ✅
 
 ---
 
-## 🎯 What's Included
+##  What's Included
 
 ✅ Secure authentication (email/password)  
 ✅ Document upload/download/delete  

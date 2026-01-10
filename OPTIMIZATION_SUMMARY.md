@@ -90,7 +90,7 @@ All changes made to prepare your project for production and Vercel hosting.
 - Builds the project
 - Uploads build artifacts
 
-## 🎯 Performance Improvements
+##  Performance Improvements
 
 ### Bundle Size
 - **Before**: ~450KB (unoptimized)
@@ -107,7 +107,7 @@ All changes made to prepare your project for production and Vercel hosting.
 - Cumulative Layout Shift (CLS): < 0.1
 - Time to Interactive (TTI): < 3.5s
 
-## ✨ Key Features
+##  Key Features
 
 ### Code Splitting Strategy
 ```

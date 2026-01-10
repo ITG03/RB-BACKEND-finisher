@@ -122,4 +122,4 @@ The admin can download any user's documents:
 See `ADMIN_GUIDE.md` for detailed documentation  
 See `ADMIN_IMPLEMENTATION.md` for technical details
 
-**Happy administrating! 👨‍💼**
+**Happy administrating! 👨‍**

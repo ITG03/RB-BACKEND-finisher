@@ -59,7 +59,7 @@ Add your Vercel domain: https://your-project.vercel.app
 - [ ] Protected routes redirect correctly
 - [ ] Check Vercel Analytics for Web Vitals
 
-## 📊 Performance Baseline
+##  Performance Baseline
 
 Expected metrics after optimization:
 - **First Contentful Paint (FCP)**: 0.8 - 1.5 seconds
@@ -127,7 +127,7 @@ Visit `http://localhost:5173` and test:
 - Verify no large files committed
 - Use Vercel Analytics to identify bottlenecks
 
-## 🎯 Next Steps
+##  Next Steps
 
 1. Connect GitHub repo to Vercel
 2. Set environment variables

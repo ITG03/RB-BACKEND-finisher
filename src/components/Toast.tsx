@@ -62,12 +62,12 @@ function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-white animate-in fade-in slide-in-from-right-4 duration-200 ${
+          className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-brand-white animate-in fade-in slide-in-from-right-4 duration-200 ${
             toast.type === 'success'
-              ? 'bg-emerald-600'
+              ? 'bg-brand-orange'
               : toast.type === 'error'
-                ? 'bg-red-600'
-                : 'bg-blue-600'
+                ? 'bg-brand-black'
+                : 'bg-brand-prussian'
           }`}
         >
           {toast.type === 'success' && <CheckCircle size={20} />}

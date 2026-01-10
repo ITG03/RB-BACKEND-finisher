@@ -19,10 +19,13 @@ const AdminAuditLogsPage = lazy(() => import('./pages/AdminAuditLogsPage'));
 const LearningPage = lazy(() => import('./pages/LearningPage'));
 const CourseDetailPage = lazy(() => import('./pages/CourseDetailPage'));
 const AdminLearningPage = lazy(() => import('./pages/AdminLearningPage'));
+const FinancesPage = lazy(() => import('./pages/FinancesPage'));
+const ClientFinancesPage = lazy(() => import('./pages/ClientFinancesPage'));
+const AccountSettingsPage = lazy(() => import('./pages/AccountSettingsPage'));
 
 const LoadingFallback = () => (
   <div className="min-h-screen flex items-center justify-center">
-    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-orange"></div>
   </div>
 );
 
@@ -51,6 +54,22 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <DocumentsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/account"
+                element={
+                  <ProtectedRoute>
+                    <AccountSettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/finances"
+                element={
+                  <ProtectedRoute>
+                    <ClientFinancesPage />
                   </ProtectedRoute>
                 }
               />
@@ -107,6 +126,14 @@ function App() {
                 element={
                   <AdminRoute>
                     <AdminLearningPage />
+                  </AdminRoute>
+                }
+              />
+              <Route
+                path="/admin/finances"
+                element={
+                  <AdminRoute>
+                    <FinancesPage />
                   </AdminRoute>
                 }
               />

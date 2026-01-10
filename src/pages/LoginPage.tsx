@@ -45,12 +45,12 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-gradient-to-br from-brand-black via-brand-prussian to-brand-black flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         <Card className="shadow-2xl">
           <div className="mb-6">
-            <h1 className="text-3xl font-bold text-slate-900">LAVASIOTH</h1>
-            <p className="text-slate-600">Sign in to your account</p>
+            <h1 className="text-3xl font-bold text-brand-prussian dark:text-brand-white">RB COMMONWEALTH</h1>
+            <p className="text-brand-prussian/70 dark:text-brand-alabaster/70">Sign in to your account</p>
           </div>
 
           <Form onSubmit={handleSubmit}>
@@ -82,9 +82,9 @@ export function LoginPage() {
                 id="rememberMe"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300"
+                className="h-4 w-4 rounded border-brand-alabaster text-brand-orange focus:ring-brand-orange"
               />
-              <label htmlFor="rememberMe" className="ml-2 text-sm text-slate-700">
+              <label htmlFor="rememberMe" className="ml-2 text-sm text-brand-prussian/80 dark:text-brand-alabaster/80">
                 Remember me
               </label>
             </div>
@@ -93,9 +93,9 @@ export function LoginPage() {
               {loading ? 'Signing in...' : 'Sign In'}
             </Button>
 
-            <div className="text-center text-sm text-slate-600">
+            <div className="text-center text-sm text-brand-prussian/70 dark:text-brand-alabaster/70">
               Don't have an account?{' '}
-              <Link to="/signup" className="text-sky-600 hover:text-sky-700 font-semibold">
+              <Link to="/signup" className="text-brand-orange hover:text-brand-orange/80 font-semibold">
                 Sign up
               </Link>
             </div>

@@ -4,6 +4,8 @@ interface User {
   id: string;
   email: string;
   full_name?: string;
+  address?: string;
+  photo_url?: string;
   is_admin?: number;
 }
 
@@ -12,9 +14,10 @@ interface AuthContextType {
   loading: boolean;
   isAdmin: boolean;
   token: string | null;
-  signUp: (email: string, password: string, fullName: string) => Promise<void>;
+  signUp: (email: string, password: string, fullName: string, address?: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  updateProfile: (data: { full_name?: string; address?: string; photo_url?: string }) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -45,11 +48,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(false);
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, fullName: string) => {
+  const updateProfile = useCallback((data: { full_name?: string; address?: string; photo_url?: string }) => {
+    setUser(prev => {
+      if (!prev) return null;
+      const updated = { ...prev, ...data };
+      localStorage.setItem('user', JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
+  const signUp = useCallback(async (email: string, password: string, fullName: string, address?: string) => {
     const res = await fetch(`${API}/api/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, full_name: fullName }),
+      body: JSON.stringify({ email, password, full_name: fullName, address }),
     });
     if (!res.ok) {
       const err = await res.json();
@@ -90,8 +102,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, token, loading, isAdmin, signUp, signIn, signOut }),
-    [user, token, loading, isAdmin, signUp, signIn, signOut]
+    () => ({ user, token, loading, isAdmin, signUp, signIn, signOut, updateProfile }),
+    [user, token, loading, isAdmin, signUp, signIn, signOut, updateProfile]
   );
 
   return (

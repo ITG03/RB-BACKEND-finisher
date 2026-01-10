@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { Users, Shield, Trash2, ArrowLeft } from 'lucide-react';
+import { Shield, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../components/Toast';
+import { useTheme } from '../contexts/ThemeContext';
+import Navbar from '../components/Navbar';
 
 interface User {
   id: string;
@@ -13,9 +14,9 @@ interface User {
 }
 
 export default function AdminUsersPage() {
-  const { signOut, token } = useAuth();
+  const { token } = useAuth();
+  const { isDark } = useTheme();
   const { addToast } = useToast();
-  const navigate = useNavigate();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -122,45 +123,17 @@ export default function AdminUsersPage() {
       (u.full_name && u.full_name.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
-  const handleLogout = async () => {
-    try {
-      await signOut();
-      addToast('Logged out', 'success');
-      navigate('/login');
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Logout failed';
-      addToast(message, 'error');
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      <nav className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Users className="text-blue-600" size={28} />
-            <h1 className="text-xl font-bold">Admin • Users</h1>
-          </div>
-          <div className="flex items-center gap-4">
-            <Link to="/admin" className="text-sm text-gray-600 hover:underline flex items-center gap-2">
-              <ArrowLeft size={16} />
-              Documents
-            </Link>
-            <Link to="/admin/audit-logs" className="text-sm text-gray-600 hover:underline">Audit Logs</Link>
-            <button onClick={handleLogout} className="px-3 py-2 rounded-md bg-slate-100">
-              Logout
-            </button>
-          </div>
-        </div>
-      </nav>
+    <div className={`min-h-screen ${isDark ? 'bg-brand-black text-brand-white' : 'bg-brand-alabaster text-brand-prussian'}`}>
+      <Navbar title="Admin • Users" />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-semibold">Users</h2>
+          <h2 className={`text-2xl font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>Users</h2>
           {selectedUsers.size > 0 && (
             <button
               onClick={bulkDeleteUsers}
-              className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700"
+              className="px-4 py-2 bg-brand-black text-brand-white rounded-lg hover:bg-brand-prussian transition-all shadow-lg"
             >
               Delete {selectedUsers.size} users
             </button>
@@ -173,22 +146,24 @@ export default function AdminUsersPage() {
             placeholder="Search users by email or name..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+            className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-orange outline-none transition-all ${
+              isDark ? 'bg-brand-prussian border-brand-black text-brand-white' : 'bg-white border-brand-alabaster text-brand-prussian'
+            }`}
           />
         </div>
 
         {loading ? (
           <div className="text-center py-12">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-brand-orange"></div>
           </div>
         ) : filteredUsers.length === 0 ? (
-          <div className="bg-white p-8 rounded-lg text-center">No users found.</div>
+          <div className={`${isDark ? 'bg-brand-prussian/40 text-brand-alabaster/70' : 'bg-brand-white text-brand-prussian/70'} p-8 rounded-lg text-center`}>No users found.</div>
         ) : (
-          <div className="bg-white rounded-lg overflow-hidden">
-            <table className="w-full">
-              <thead className="bg-slate-100">
+          <div className={`${isDark ? 'bg-brand-prussian/20 border-brand-black' : 'bg-brand-white border-brand-alabaster shadow-sm'} rounded-lg overflow-hidden border`}>
+            <table className="w-full text-sm">
+              <thead className={isDark ? 'bg-brand-prussian' : 'bg-brand-alabaster'}>
                 <tr>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">
+                  <th className="px-6 py-3 text-left">
                     <input
                       type="checkbox"
                       onChange={(e) => {
@@ -198,48 +173,50 @@ export default function AdminUsersPage() {
                           setSelectedUsers(new Set());
                         }
                       }}
+                      className="accent-brand-orange"
                     />
                   </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Email</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Name</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Role</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Actions</th>
+                  <th className={`px-6 py-3 text-left font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>Email</th>
+                  <th className={`px-6 py-3 text-left font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>Name</th>
+                  <th className={`px-6 py-3 text-left font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>Role</th>
+                  <th className={`px-6 py-3 text-left font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>Actions</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-brand-alabaster dark:divide-brand-black">
                 {filteredUsers.map((u) => (
-                  <tr key={u.id} className="border-t border-slate-200 hover:bg-slate-50">
+                  <tr key={u.id} className={`${isDark ? 'hover:bg-brand-prussian/40 text-brand-alabaster' : 'hover:bg-brand-alabaster/30 text-brand-prussian'}`}>
                     <td className="px-6 py-3">
                       <input
                         type="checkbox"
                         checked={selectedUsers.has(u.id)}
                         onChange={() => toggleUserSelection(u.id)}
+                        className="accent-brand-orange"
                       />
                     </td>
-                    <td className="px-6 py-3 text-sm">{u.email}</td>
-                    <td className="px-6 py-3 text-sm">{u.full_name || '-'}</td>
-                    <td className="px-6 py-3 text-sm">
+                    <td className="px-6 py-3">{u.email}</td>
+                    <td className="px-6 py-3 opacity-80">{u.full_name || '-'}</td>
+                    <td className="px-6 py-3">
                       {u.is_admin ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-700 rounded">
-                          <Shield size={14} />
+                        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-bold uppercase tracking-wider ${isDark ? 'bg-brand-orange/10 text-brand-orange' : 'bg-brand-prussian text-brand-white'}`}>
+                          <Shield size={12} />
                           Admin
                         </span>
                       ) : (
-                        <span className="text-gray-600">User</span>
+                        <span className="opacity-50 text-xs">User</span>
                       )}
                     </td>
-                    <td className="px-6 py-3 text-sm flex items-center gap-2">
+                    <td className="px-6 py-3 flex items-center gap-2">
                       {u.is_admin ? (
                         <button
                           onClick={() => demoteUser(u.id)}
-                          className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded hover:bg-yellow-200 text-xs"
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${isDark ? 'bg-brand-black/40 text-brand-alabaster hover:bg-brand-black' : 'bg-brand-alabaster text-brand-prussian hover:bg-brand-alabaster/80'}`}
                         >
                           Demote
                         </button>
                       ) : (
                         <button
                           onClick={() => promoteUser(u.id)}
-                          className="px-2 py-1 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 text-xs flex items-center gap-1"
+                          className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${isDark ? 'bg-brand-orange text-brand-black hover:bg-brand-orange/90' : 'bg-brand-prussian text-brand-white hover:bg-brand-black'}`}
                         >
                           <Shield size={12} />
                           Promote
@@ -247,7 +224,7 @@ export default function AdminUsersPage() {
                       )}
                       <button
                         onClick={() => deleteUser(u.id)}
-                        className="p-1 text-red-600 hover:bg-red-50 rounded"
+                        className={`p-1.5 transition-colors rounded-lg ${isDark ? 'text-brand-orange hover:bg-brand-orange/10' : 'text-brand-black hover:bg-brand-alabaster'}`}
                         title="Delete user"
                       >
                         <Trash2 size={16} />

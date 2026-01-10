@@ -1,4 +1,4 @@
-# UI/UX Enhancements - Visual Appeal & Dark Mode ✨
+# UI/UX Enhancements - Visual Appeal & Dark Mode 
 
 ## Overview
 
@@ -55,7 +55,7 @@ Your system now features a **modern, visually stunning interface** with dark mod
 - Professional layout with proper spacing
 - Back to Dashboard button
 
-### 3. Beautiful Course Thumbnails & Cards 📸
+### 3. Beautiful Course Thumbnails & Cards 
 
 #### LearningPage Course Cards
 **Visual Improvements:**
@@ -294,9 +294,9 @@ const fileUrl = `/api/learning/thumbnails/${newFilename}`;
 Your learning platform now looks **premium and modern** with:
 - 🌙 Dark mode throughout all pages
 - 🎨 Professional color scheme and design system
-- 📸 Beautiful course thumbnails with admin upload
+-  Beautiful course thumbnails with admin upload
 - 📱 Fully responsive on all devices
-- ✨ Smooth animations and transitions
+-  Smooth animations and transitions
 - ⚡ Zero performance impact
 - ♿ Improved accessibility
 

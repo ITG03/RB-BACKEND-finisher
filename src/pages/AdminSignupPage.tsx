@@ -55,60 +55,60 @@ export default function AdminSignupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center p-4">
-      <div className="bg-white rounded-lg shadow-2xl w-full max-w-md p-8">
+    <div className="min-h-screen bg-gradient-to-br from-brand-black via-brand-prussian to-brand-black flex items-center justify-center p-4">
+      <div className="bg-brand-white dark:bg-brand-prussian rounded-lg shadow-2xl w-full max-w-md p-8 border border-brand-orange/20">
         <div className="flex items-center justify-center gap-2 mb-8">
-          <Shield className="text-blue-600" size={32} />
-          <h1 className="text-3xl font-bold text-gray-900">Admin Signup</h1>
+          <Shield className="text-brand-orange" size={32} />
+          <h1 className="text-3xl font-bold text-brand-prussian dark:text-brand-white">Admin Signup</h1>
         </div>
 
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-6 text-sm text-blue-800">
+        <div className="bg-brand-orange/10 border border-brand-orange/20 rounded-lg p-3 mb-6 text-sm text-brand-prussian dark:text-brand-alabaster">
           <p>
             <strong>Note:</strong> Only the first user registered becomes an admin automatically, or use the{' '}
-            <code className="bg-blue-100 px-1 rounded">/api/bootstrap-admin</code> endpoint to create additional admins.
+            <code className="bg-brand-orange/20 px-1 rounded">/api/bootstrap-admin</code> endpoint to create additional admins.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+            <label className="block text-sm font-medium text-brand-prussian dark:text-brand-alabaster mb-2">Full Name</label>
             <input
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Admin Name"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+              className="w-full px-4 py-2 border border-brand-alabaster dark:border-brand-black bg-brand-white dark:bg-brand-prussian text-brand-black dark:text-brand-white rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent outline-none"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+            <label className="block text-sm font-medium text-brand-prussian dark:text-brand-alabaster mb-2">Email</label>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@example.com"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+              className="w-full px-4 py-2 border border-brand-alabaster dark:border-brand-black bg-brand-white dark:bg-brand-prussian text-brand-black dark:text-brand-white rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent outline-none"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
+            <label className="block text-sm font-medium text-brand-prussian dark:text-brand-alabaster mb-2">Password</label>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+                className="w-full px-4 py-2 border border-brand-alabaster dark:border-brand-black bg-brand-white dark:bg-brand-prussian text-brand-black dark:text-brand-white rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent outline-none"
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2.5 text-gray-500 hover:text-gray-700"
+                className="absolute right-3 top-2.5 text-brand-prussian/50 hover:text-brand-prussian dark:text-brand-alabaster/50 dark:hover:text-brand-white"
               >
                 {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
               </button>
@@ -116,13 +116,13 @@ export default function AdminSignupPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Confirm Password</label>
+            <label className="block text-sm font-medium text-brand-prussian dark:text-brand-alabaster mb-2">Confirm Password</label>
             <input
               type={showPassword ? 'text' : 'password'}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+              className="w-full px-4 py-2 border border-brand-alabaster dark:border-brand-black bg-brand-white dark:bg-brand-prussian text-brand-black dark:text-brand-white rounded-lg focus:ring-2 focus:ring-brand-orange focus:border-transparent outline-none"
               required
             />
           </div>
@@ -130,25 +130,25 @@ export default function AdminSignupPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition disabled:opacity-50"
+            className="w-full bg-brand-orange hover:bg-brand-orange/90 text-brand-black font-semibold py-2 rounded-lg transition disabled:opacity-50"
           >
             {loading ? 'Creating account...' : 'Create Admin Account'}
           </button>
         </form>
 
-        <div className="mt-6 text-center text-sm text-gray-600">
+        <div className="mt-6 text-center text-sm text-brand-prussian/70 dark:text-brand-alabaster/70">
           <p>
             Already have an account?{' '}
-            <Link to="/admin/login" className="text-blue-600 hover:underline font-semibold">
+            <Link to="/admin/login" className="text-brand-orange hover:underline font-semibold">
               Sign in here
             </Link>
           </p>
         </div>
 
-        <div className="mt-6 pt-6 border-t border-gray-200 text-center text-sm text-gray-600">
+        <div className="mt-6 pt-6 border-t border-brand-alabaster dark:border-brand-black text-center text-sm text-brand-prussian/70 dark:text-brand-alabaster/70">
           <p>
             Looking for regular user signup?{' '}
-            <Link to="/signup" className="text-blue-600 hover:underline font-semibold">
+            <Link to="/signup" className="text-brand-orange hover:underline font-semibold">
               Click here
             </Link>
           </p>

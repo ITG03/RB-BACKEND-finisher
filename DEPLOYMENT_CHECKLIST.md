@@ -59,7 +59,7 @@ git push -u origin main
 
 ---
 
-## Vercel Deployment ✨
+## Vercel Deployment 
 
 ### Step 1: Create Vercel Account
 - [ ] Visit [vercel.com](https://vercel.com)

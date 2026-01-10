@@ -1,70 +1,68 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Card from './ui/card'
 import Badge from './ui/badge'
-
-type NewsItem = { title: string; link?: string; source?: string; pubDate?: string }
+import { fetchZambianNews, NewsItem } from '../lib/news'
 
 export default function NewsFeed() {
   const [news, setNews] = useState<NewsItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [timeframe, setTimeframe] = useState('7d')
 
   useEffect(() => {
-    loadNews()
-  }, [])
-
-  async function loadNews() {
-    setLoading(true)
-    try {
-      const api = import.meta.env.VITE_NEWS_API
-      const apiKey = import.meta.env.VITE_NEWS_API_KEY
-      if (api && apiKey) {
-        // Consumer will provide a news endpoint that accepts apiKey as Bearer or query
-        const res = await fetch(api, { headers: { Authorization: `Bearer ${apiKey}` } })
-        if (res.ok) {
-          const data = await res.json()
-          // expecting array at data.articles or data.results
-          const items = data.articles || data.results || data.items || data
-          const mapped = (Array.isArray(items) ? items : []).slice(0, 8).map((it: any) => ({ title: it.title || it.heading, link: it.url || it.link, source: it.source?.name || it.source, pubDate: it.publishedAt || it.pubDate }))
-          setNews(mapped)
-          return
-        }
-      }
-    } catch (e) {
-      // ignore
+    const loadData = async () => {
+      setLoading(true)
+      const data = await fetchZambianNews(timeframe)
+      setNews(data)
+      setLoading(false)
     }
-
-    // fallback mock news relevant to Zambia sectors
-    setNews([
-      { title: 'Zambia mining exports rise amid higher copper prices', source: 'Zambian Mining Daily', pubDate: '2026-01-01' },
-      { title: 'Energy sector: new solar projects announced for Lusaka', source: 'Energy Zambia', pubDate: '2026-01-01' },
-      { title: 'Local companies list Q4 trade results', source: 'Zambia Business Times', pubDate: '2026-01-01' },
-      { title: 'Regional fuel prices steady as crude eases', source: 'Africa Energy News', pubDate: '2026-01-01' },
-    ])
-    setLoading(false)
-  }
+    loadData()
+  }, [timeframe])
 
   return (
-    <Card>
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-lg font-semibold">Sector News (Zambia)</h3>
-        <Badge variant="secondary">Top Stories</Badge>
+    <Card className="p-3 h-full overflow-hidden">
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="text-[10px] font-bold uppercase tracking-widest opacity-70">Intelligence Feed (Zambia)</h2>
+        <div className="flex gap-1">
+          {['1d', '7d', '30d'].map(tf => (
+            <button
+              key={tf}
+              onClick={() => setTimeframe(tf)}
+              className={`text-[8px] px-1.5 py-0.5 rounded transition-all font-bold ${
+                timeframe === tf 
+                ? 'bg-brand-orange text-white' 
+                : 'bg-brand-orange/10 text-brand-orange hover:bg-brand-orange/20'
+              }`}
+            >
+              {tf === '1d' ? 'DAY' : tf === '7d' ? 'WEEK' : 'MONTH'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mb-2">
+        <Badge variant="secondary" className="text-[8px] py-0 px-1 bg-brand-orange/10 text-brand-orange">Political & Economic</Badge>
       </div>
 
       {loading ? (
-        <div className="text-slate-500">Loading news…</div>
+        <div className="text-xs text-brand-prussian/50 animate-pulse">Loading intelligence…</div>
       ) : (
-        <ul className="space-y-3">
+        <div className="space-y-2 overflow-y-auto max-h-[500px] pr-1 scrollbar-thin scrollbar-thumb-brand-orange/20">
           {news.map((n, i) => (
-            <li key={i} className="border-b pb-2">
-              <a href={n.link || '#'} target="_blank" rel="noreferrer" className="font-medium text-slate-900 hover:text-sky-600">
+            <div key={i} className="group border-b border-brand-orange/5 last:border-0 pb-2 last:pb-0">
+              <a 
+                href={n.link || '#'} 
+                target="_blank" 
+                rel="noreferrer" 
+                className="text-[11px] font-bold text-brand-prussian dark:text-brand-alabaster group-hover:text-brand-orange transition-colors block leading-tight mb-1"
+              >
                 {n.title}
               </a>
-              <div className="text-xs text-slate-500">
-                {n.source} {n.pubDate ? `• ${n.pubDate}` : ''}
+              <div className="text-[9px] text-brand-prussian/40 dark:text-brand-alabaster/40 flex items-center gap-1.5 font-medium">
+                <span className="text-brand-orange/60 font-bold uppercase tracking-tighter">{n.source}</span>
+                {n.pubDate && <span>• {new Date(n.pubDate).toLocaleDateString()}</span>}
               </div>
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
     </Card>
   )

@@ -6,7 +6,7 @@
 
 ---
 
-## ✨ What's Been Done
+##  What's Been Done
 
 ### ✅ Project Cleanup
 - Removed all admin-related code and components
@@ -125,7 +125,7 @@ VITE_SUPABASE_ANON_KEY=your-anon-key-here
 
 ---
 
-## 📊 Project Statistics
+##  Project Statistics
 
 | Metric | Value |
 |--------|-------|
@@ -195,7 +195,7 @@ npm run typecheck       # TypeScript check
 
 ---
 
-## 🎯 Next Steps
+##  Next Steps
 
 ### Immediate (Do This Now)
 1. [ ] Create GitHub repository at github.com/new

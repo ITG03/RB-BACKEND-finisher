@@ -20,7 +20,7 @@ import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '../co
 import Badge from '../components/ui/badge';
 import { fetchZambianNews, NewsItem } from '../lib/news';
 
-const getCurrentMonths = (count = 6) => {
+const getCurrentMonths = (count = 3) => {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const now = new Date();
   const result = [];

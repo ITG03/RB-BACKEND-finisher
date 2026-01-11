@@ -429,6 +429,47 @@ app.get('/api/users', authMiddleware, (req, res) => {
   });
 });
 
+// Get single user details with documents, transactions, and courses (admin only)
+app.get('/api/users/:id/details', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  
+  const userId = req.params.id;
+  
+  // Get user info
+  db.get('SELECT id, email, full_name, is_admin, created_at FROM users WHERE id = ?', [userId], (err, user) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    
+    // Get user documents
+    db.all('SELECT id, filename, file_size, file_type, uploaded_at FROM documents WHERE user_id = ? ORDER BY uploaded_at DESC', [userId], (err, documents) => {
+      if (err) console.error('Error fetching documents:', err);
+      
+      // Get user transactions
+      db.all('SELECT id, transaction_type, amount, description, transaction_date FROM transactions WHERE user_id = ? ORDER BY transaction_date DESC', [userId], (err, transactions) => {
+        if (err) console.error('Error fetching transactions:', err);
+        
+        // Get user course progress (completed courses)
+        db.all(`
+          SELECT c.id, c.title, c.description, up.progress, up.completed_at
+          FROM user_progress up
+          JOIN learning_courses c ON up.course_id = c.id
+          WHERE up.user_id = ? AND up.completed_at IS NOT NULL
+          ORDER BY up.completed_at DESC
+        `, [userId], (err, completedCourses) => {
+          if (err) console.error('Error fetching courses:', err);
+          
+          res.json({
+            user,
+            documents: documents || [],
+            transactions: transactions || [],
+            completedCourses: completedCourses || []
+          });
+        });
+      });
+    });
+  });
+});
+
 // Delete user (admin only) - also delete their documents
 app.delete('/api/users/:id', authMiddleware, (req, res) => {
   if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });

@@ -162,6 +162,45 @@ export default function ClientFinancesPage() {
     }
   };
 
+  const handleAddLoan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedService || !formData.amount) {
+      addToast('Please select a loan type and enter an amount', 'error');
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API}/api/user/loans`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          loan_id: selectedService.id,
+          loan_type: selectedService.name,
+          principal_amount: parseFloat(formData.amount),
+          interest_rate: parseFloat(selectedService.interest_rate || 0),
+          repayment_period_months: parseInt(formData.tenure) || 12,
+        }),
+      });
+
+      if (res.ok) {
+        addToast('Loan application submitted successfully', 'success');
+        setFormData({ amount: '', tenure: '', serviceId: '', purchasePrice: '' });
+        setShowAddForm(null);
+        setSelectedService(null);
+        fetchData();
+      } else {
+        const error = await res.json();
+        addToast(error.error || 'Failed to submit loan application', 'error');
+      }
+    } catch (error) {
+      console.error('Failed to add loan:', error);
+      addToast('Error submitting loan application', 'error');
+    }
+  };
+
   const calculateDaysRemaining = (maturityDate: string) => {
     if (!maturityDate) return 0;
     const today = new Date();
@@ -799,11 +838,107 @@ export default function ClientFinancesPage() {
         {/* Loans Tab */}
         {activeTab === 'loans' && (
           <div>
-            <h2 className={`text-2xl font-bold mb-6 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              My Loans
-            </h2>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                My Loans
+              </h2>
+              <Button
+                onClick={() => {
+                  setShowAddForm('loan');
+                  setSelectedService(null);
+                }}
+                className="bg-gradient-to-r from-red-500 to-orange-600 text-white hover:from-red-600 hover:to-orange-700"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Apply for Loan
+              </Button>
+            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {showAddForm === 'loan' && (
+              <Card className={`p-6 mb-6 ${cardBgClass}`}>
+                <h3 className={`text-lg font-semibold mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  Apply for a Loan
+                </h3>
+                <form onSubmit={handleAddLoan}>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                        Select Loan Type
+                      </label>
+                      <select
+                        value={selectedService?.id || ''}
+                        onChange={(e) => {
+                          const service = availableLoans.find(s => s.id === e.target.value);
+                          setSelectedService(service);
+                        }}
+                        className={`w-full px-4 py-2 rounded-lg border ${
+                          isDark
+                            ? 'bg-slate-800 border-slate-700 text-white'
+                            : 'bg-white border-slate-300 text-slate-900'
+                        } focus:outline-none focus:ring-2 focus:ring-red-500`}
+                      >
+                        <option value="">Choose a loan type...</option>
+                        {availableLoans.map((service) => (
+                          <option key={service.id} value={service.id}>
+                            {service.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                        Loan Amount ($)
+                      </label>
+                      <input
+                        type="number"
+                        value={formData.amount}
+                        onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                        className={`w-full px-4 py-2 rounded-lg border ${
+                          isDark
+                            ? 'bg-slate-800 border-slate-700 text-white'
+                            : 'bg-white border-slate-300 text-slate-900'
+                        } focus:outline-none focus:ring-2 focus:ring-red-500`}
+                        placeholder="0.00"
+                      />
+                    </div>
+                    <div>
+                      <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                        Repayment Period (Months)
+                      </label>
+                      <input
+                        type="number"
+                        value={formData.tenure}
+                        onChange={(e) => setFormData({ ...formData, tenure: e.target.value })}
+                        className={`w-full px-4 py-2 rounded-lg border ${
+                          isDark
+                            ? 'bg-slate-800 border-slate-700 text-white'
+                            : 'bg-white border-slate-300 text-slate-900'
+                        } focus:outline-none focus:ring-2 focus:ring-red-500`}
+                        placeholder="12"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-3">
+                    <Button
+                      type="submit"
+                      className="bg-gradient-to-r from-red-500 to-orange-600 text-white hover:from-red-600 hover:to-orange-700"
+                    >
+                      Apply for Loan
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setShowAddForm(null);
+                        setSelectedService(null);
+                      }}
+                      className={`${isDark ? 'bg-slate-700 hover:bg-slate-600' : 'bg-slate-300 hover:bg-slate-400'}`}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              </Card>
+            )}
               {loans.map((loan) => {
                 const daysRemaining = calculateDaysRemaining(loan.maturity_date);
                 const totalPayments = loan.repayment_period_months;

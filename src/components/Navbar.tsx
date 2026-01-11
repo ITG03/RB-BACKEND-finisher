@@ -12,7 +12,7 @@ interface NavbarProps {
   onSearch?: (query: string) => void
 }
 
-export function Navbar({ title = 'RB COMMONWEALTH', showSearch = true, onSearch }: NavbarProps) {
+function Navbar({ title = 'RB COMMONWEALTH', showSearch = true, onSearch }: NavbarProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const { user, signOut } = useAuth()

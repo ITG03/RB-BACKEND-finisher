@@ -1193,7 +1193,7 @@ app.post('/api/user/investments', authMiddleware, (req, res) => {
 });
 
 app.get('/api/user/investments', authMiddleware, (req, res) => {
-  db.all('SELECT * FROM user_investments WHERE user_id = ? AND status = "active" AND approval_status = "approved" ORDER BY created_at DESC', [req.user.id], (err, rows) => {
+  db.all('SELECT * FROM user_investments WHERE user_id = ? ORDER BY created_at DESC', [req.user.id], (err, rows) => {
     if (err) {
       console.error('Error fetching user investments:', err);
       return res.status(200).json([]);
@@ -1227,7 +1227,7 @@ app.post('/api/user/mutual-funds', authMiddleware, (req, res) => {
 });
 
 app.get('/api/user/mutual-funds', authMiddleware, (req, res) => {
-  db.all('SELECT * FROM user_mutual_funds WHERE user_id = ? AND status = "active" AND approval_status = "approved" ORDER BY created_at DESC', [req.user.id], (err, rows) => {
+  db.all('SELECT * FROM user_mutual_funds WHERE user_id = ? ORDER BY created_at DESC', [req.user.id], (err, rows) => {
     if (err) {
       console.error('Error fetching user mutual funds:', err);
       return res.status(200).json([]);
@@ -1256,7 +1256,7 @@ app.post('/api/user/loans', authMiddleware, (req, res) => {
 });
 
 app.get('/api/user/loans', authMiddleware, (req, res) => {
-  db.all('SELECT * FROM user_loans WHERE user_id = ? AND status = "active" AND approval_status = "approved" ORDER BY created_at DESC', [req.user.id], (err, rows) => {
+  db.all('SELECT * FROM user_loans WHERE user_id = ? ORDER BY created_at DESC', [req.user.id], (err, rows) => {
     if (err) {
       console.error('Error fetching user loans:', err);
       return res.status(200).json([]);
@@ -1288,7 +1288,7 @@ app.post('/api/user/savings-plans', authMiddleware, (req, res) => {
 });
 
 app.get('/api/user/savings-plans', authMiddleware, (req, res) => {
-  db.all('SELECT * FROM user_savings_plans WHERE user_id = ? AND status = "active" AND approval_status = "approved" ORDER BY created_at DESC', [req.user.id], (err, rows) => {
+  db.all('SELECT * FROM user_savings_plans WHERE user_id = ? ORDER BY created_at DESC', [req.user.id], (err, rows) => {
     if (err) {
       console.error('Error fetching user savings plans:', err);
       return res.status(200).json([]);
@@ -1453,6 +1453,96 @@ app.get('/api/admin/client/:userId/applications', authMiddleware, (req, res) => 
       });
     });
   });
+});
+
+// Get user's pending applications across all product types
+app.get('/api/user/applications/pending', authMiddleware, (req, res) => {
+  const userId = req.user.id;
+  
+  db.all(
+    'SELECT id, name, service_type, amount_invested, approval_status, created_at FROM user_investments WHERE user_id = ? AND approval_status = ?',
+    [userId, 'pending'],
+    (err, investments) => {
+      if (err) return res.status(500).json({ error: err.message });
+      
+      db.all(
+        'SELECT id, fund_name, shares_held, approval_status, created_at FROM user_mutual_funds WHERE user_id = ? AND approval_status = ?',
+        [userId, 'pending'],
+        (err, funds) => {
+          if (err) return res.status(500).json({ error: err.message });
+          
+          db.all(
+            'SELECT id, loan_type, principal_amount, approval_status, created_at FROM user_loans WHERE user_id = ? AND approval_status = ?',
+            [userId, 'pending'],
+            (err, loans) => {
+              if (err) return res.status(500).json({ error: err.message });
+              
+              db.all(
+                'SELECT id, plan_name, principal_amount, approval_status, created_at FROM user_savings_plans WHERE user_id = ? AND approval_status = ?',
+                [userId, 'pending'],
+                (err, savings) => {
+                  if (err) return res.status(500).json({ error: err.message });
+                  
+                  const applications = [];
+                  if (investments) applications.push(...investments.map(i => ({ ...i, type: 'investment' })));
+                  if (funds) applications.push(...funds.map(f => ({ ...f, type: 'mutual_fund' })));
+                  if (loans) applications.push(...loans.map(l => ({ ...l, type: 'loan' })));
+                  if (savings) applications.push(...savings.map(s => ({ ...s, type: 'savings_plan' })));
+                  
+                  res.json(applications);
+                }
+              );
+            }
+          );
+        }
+      );
+    }
+  );
+});
+
+// Get user's all applications (pending, approved, rejected) across all product types
+app.get('/api/user/applications', authMiddleware, (req, res) => {
+  const userId = req.user.id;
+  
+  db.all(
+    'SELECT id, name, service_type, amount_invested, approval_status, created_at FROM user_investments WHERE user_id = ? ORDER BY created_at DESC',
+    [userId],
+    (err, investments) => {
+      if (err) return res.status(500).json({ error: err.message });
+      
+      db.all(
+        'SELECT id, fund_name, shares_held, approval_status, created_at FROM user_mutual_funds WHERE user_id = ? ORDER BY created_at DESC',
+        [userId],
+        (err, funds) => {
+          if (err) return res.status(500).json({ error: err.message });
+          
+          db.all(
+            'SELECT id, loan_type, principal_amount, approval_status, created_at FROM user_loans WHERE user_id = ? ORDER BY created_at DESC',
+            [userId],
+            (err, loans) => {
+              if (err) return res.status(500).json({ error: err.message });
+              
+              db.all(
+                'SELECT id, plan_name, principal_amount, approval_status, created_at FROM user_savings_plans WHERE user_id = ? ORDER BY created_at DESC',
+                [userId],
+                (err, savings) => {
+                  if (err) return res.status(500).json({ error: err.message });
+                  
+                  const applications = [];
+                  if (investments) applications.push(...investments.map(i => ({ ...i, type: 'investment' })));
+                  if (funds) applications.push(...funds.map(f => ({ ...f, type: 'mutual_fund' })));
+                  if (loans) applications.push(...loans.map(l => ({ ...l, type: 'loan' })));
+                  if (savings) applications.push(...savings.map(s => ({ ...s, type: 'savings_plan' })));
+                  
+                  res.json(applications.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
+                }
+              );
+            }
+          );
+        }
+      );
+    }
+  );
 });
 
 // Get all users for admin client management

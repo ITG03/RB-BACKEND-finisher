@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Navbar } from '../components/Navbar';
+import Navbar from '../components/Navbar';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { useToast } from '../components/Toast';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
 import {
   TrendingUp,
   Briefcase,
@@ -79,6 +81,7 @@ export default function ClientFinancesPage() {
   const API = import.meta.env.VITE_API_URL || 'http://localhost:3001';
   const { user, token } = useAuth();
   const { isDark } = useTheme();
+  const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState('overview');
   const [investments, setInvestments] = useState<Investment[]>([]);
   const [funds, setFunds] = useState<MutualFund[]>([]);
@@ -100,6 +103,8 @@ export default function ClientFinancesPage() {
   const [availableSavings, setAvailableSavings] = useState<AvailableService[]>([]);
   const [availableFunds, setAvailableFunds] = useState<AvailableService[]>([]);
   const [availableLoans, setAvailableLoans] = useState<AvailableService[]>([]);
+  const [pendingApplications, setPendingApplications] = useState<any[]>([]);
+  const [allApplications, setAllApplications] = useState<any[]>([]);
 
   useEffect(() => {
     if (user && token) {
@@ -112,7 +117,7 @@ export default function ClientFinancesPage() {
       const headers = { Authorization: `Bearer ${token}` };
       
       // Fetch user data
-      const [invRes, fundsRes, loansRes, savingsRes, summaryRes, servicesRes, fundsRes2, loansRes2, savingsRes2] = await Promise.all([
+      const [invRes, fundsRes, loansRes, savingsRes, summaryRes, servicesRes, fundsRes2, loansRes2, savingsRes2, pendingRes, allAppRes] = await Promise.all([
         fetch(`${API}/api/user/investments`, { headers }),
         fetch(`${API}/api/user/mutual-funds`, { headers }),
         fetch(`${API}/api/user/loans`, { headers }),
@@ -122,6 +127,8 @@ export default function ClientFinancesPage() {
         fetch(`${API}/api/finances/mutual-funds`),
         fetch(`${API}/api/finances/loans`),
         fetch(`${API}/api/finances/savings-plans`),
+        fetch(`${API}/api/user/applications/pending`, { headers }),
+        fetch(`${API}/api/user/applications`, { headers }),
       ]);
 
       const investmentsData = invRes.ok ? await invRes.json() : null;
@@ -133,6 +140,8 @@ export default function ClientFinancesPage() {
       const availableFundsData = fundsRes2.ok ? await fundsRes2.json() : null;
       const availableLoansData = loansRes2.ok ? await loansRes2.json() : null;
       const savingsServices = savingsRes2.ok ? await savingsRes2.json() : null;
+      const pendingData = pendingRes.ok ? await pendingRes.json() : null;
+      const allAppData = allAppRes.ok ? await allAppRes.json() : null;
 
       setInvestments(Array.isArray(investmentsData) ? investmentsData : []);
       setFunds(Array.isArray(fundsData) ? fundsData : []);
@@ -143,6 +152,8 @@ export default function ClientFinancesPage() {
       setAvailableSavings(Array.isArray(savingsServices) ? savingsServices : []);
       setAvailableFunds(Array.isArray(availableFundsData) ? availableFundsData : []);
       setAvailableLoans(Array.isArray(availableLoansData) ? availableLoansData : []);
+      setPendingApplications(Array.isArray(pendingData) ? pendingData : []);
+      setAllApplications(Array.isArray(allAppData) ? allAppData : []);
 
       setLoading(false);
     } catch (error) {
@@ -174,7 +185,10 @@ export default function ClientFinancesPage() {
 
   const handleAddInvestment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedService || !formData.amount) return;
+    if (!selectedService || !formData.amount) {
+      addToast('Please select a service and enter an amount', 'error');
+      return;
+    }
 
     try {
       const res = await fetch(`${API}/api/user/investments`, {
@@ -194,13 +208,18 @@ export default function ClientFinancesPage() {
       });
 
       if (res.ok) {
+        addToast('Investment application submitted successfully', 'success');
         setFormData({ amount: '', tenure: '', serviceId: '', purchasePrice: '' });
         setShowAddForm(null);
         setSelectedService(null);
         fetchData();
+      } else {
+        const error = await res.json();
+        addToast(error.error || 'Failed to submit investment application', 'error');
       }
     } catch (error) {
       console.error('Failed to add investment:', error);
+      addToast('Error submitting investment application', 'error');
     }
   };
 
@@ -338,6 +357,7 @@ export default function ClientFinancesPage() {
             { id: 'funds', label: 'Mutual Funds', icon: PieChart },
             { id: 'loans', label: 'Loans', icon: Zap },
             { id: 'savings', label: 'Savings Plans', icon: PiggyBank },
+            { id: 'status', label: 'Application Status', icon: Clock },
           ].map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -1071,6 +1091,83 @@ export default function ClientFinancesPage() {
                 <PiggyBank className="w-12 h-12 mx-auto mb-4 text-slate-400" />
                 <p className={`${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                   No savings plans yet. Start saving for your future!
+                </p>
+              </Card>
+            )}
+          </div>
+        )}
+
+        {/* Application Status Tab */}
+        {activeTab === 'status' && (
+          <div>
+            <h2 className={`text-xl font-bold mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              Application Status
+            </h2>
+
+            {allApplications && allApplications.length > 0 ? (
+              <div className="space-y-4">
+                {allApplications.map((app) => {
+                  const statusColor = 
+                    app.approval_status === 'approved' ? 'text-green-500' :
+                    app.approval_status === 'pending' ? 'text-yellow-500' :
+                    app.approval_status === 'rejected' ? 'text-red-500' : 'text-slate-500';
+
+                  const statusBgColor =
+                    app.approval_status === 'approved' ? 'bg-green-500/10' :
+                    app.approval_status === 'pending' ? 'bg-yellow-500/10' :
+                    app.approval_status === 'rejected' ? 'bg-red-500/10' : 'bg-slate-500/10';
+
+                  const typeName = 
+                    app.type === 'investment' ? app.name :
+                    app.type === 'mutual_fund' ? app.fund_name :
+                    app.type === 'loan' ? app.loan_type :
+                    app.type === 'savings_plan' ? app.plan_name : 'Application';
+
+                  const amount =
+                    app.type === 'investment' ? app.amount_invested :
+                    app.type === 'mutual_fund' ? app.shares_held :
+                    app.type === 'loan' ? app.principal_amount :
+                    app.type === 'savings_plan' ? app.principal_amount : 0;
+
+                  return (
+                    <Card key={app.id} className={`p-4 ${cardBgClass}`}>
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 mb-2">
+                            <span className={`capitalize font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                              {app.type.replace('_', ' ')}
+                            </span>
+                            <Badge className={`${statusBgColor} ${statusColor}`}>
+                              {app.approval_status}
+                            </Badge>
+                          </div>
+                          <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                            {typeName}
+                          </p>
+                          <div className="mt-2 text-sm">
+                            <p className={isDark ? 'text-slate-400' : 'text-slate-600'}>
+                              Amount: ${typeof amount === 'number' ? amount.toLocaleString() : amount}
+                            </p>
+                            <p className={isDark ? 'text-slate-500' : 'text-slate-500'}>
+                              Submitted: {new Date(app.created_at).toLocaleDateString()}
+                            </p>
+                          </div>
+                          {app.rejection_reason && (
+                            <p className="mt-2 text-sm text-red-500">
+                              Reason: {app.rejection_reason}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            ) : (
+              <Card className={`p-12 text-center ${cardBgClass}`}>
+                <Clock className="w-12 h-12 mx-auto mb-4 text-slate-400" />
+                <p className={`${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                  No applications yet. Apply for financial products to get started!
                 </p>
               </Card>
             )}

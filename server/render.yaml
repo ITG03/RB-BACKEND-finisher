@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: beaotodus-backend
+    env: node
+    plan: free
+    autoDeploy: true
+    startCommand: npm start
+    buildCommand: npm install
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SERVER_PORT
+        value: 3001
+      - key: SERVER_JWT_SECRET
+        sync: false

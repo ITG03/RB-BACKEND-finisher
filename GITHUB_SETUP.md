@@ -65,7 +65,7 @@ git push -u origin main
 Vercel should auto-detect settings from `vercel.json`, but verify:
 
 - **Framework Preset:** Vite
-- **Build Command:** `npm run build`
+- **Build Command:** `git remote add origin`
 - **Output Directory:** `dist`
 - **Install Command:** `npm install`
 

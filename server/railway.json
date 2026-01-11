@@ -1,0 +1,9 @@
+{
+  "name": "beaotodus-backend",
+  "description": "SQLite-based backend for Beaotodus",
+  "runtime": "nodejs",
+  "numReplicas": 1,
+  "triggers": {
+    "pushToDeploy": true
+  }
+}

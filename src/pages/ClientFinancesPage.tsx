@@ -103,7 +103,6 @@ export default function ClientFinancesPage() {
   const [availableSavings, setAvailableSavings] = useState<AvailableService[]>([]);
   const [availableFunds, setAvailableFunds] = useState<AvailableService[]>([]);
   const [availableLoans, setAvailableLoans] = useState<AvailableService[]>([]);
-  const [pendingApplications, setPendingApplications] = useState<any[]>([]);
   const [allApplications, setAllApplications] = useState<any[]>([]);
 
   useEffect(() => {
@@ -117,7 +116,7 @@ export default function ClientFinancesPage() {
       const headers = { Authorization: `Bearer ${token}` };
       
       // Fetch user data
-      const [invRes, fundsRes, loansRes, savingsRes, summaryRes, servicesRes, fundsRes2, loansRes2, savingsRes2, pendingRes, allAppRes] = await Promise.all([
+      const [invRes, fundsRes, loansRes, savingsRes, summaryRes, servicesRes, fundsRes2, loansRes2, savingsRes2, allAppRes] = await Promise.all([
         fetch(`${API}/api/user/investments`, { headers }),
         fetch(`${API}/api/user/mutual-funds`, { headers }),
         fetch(`${API}/api/user/loans`, { headers }),
@@ -127,7 +126,6 @@ export default function ClientFinancesPage() {
         fetch(`${API}/api/finances/mutual-funds`),
         fetch(`${API}/api/finances/loans`),
         fetch(`${API}/api/finances/savings-plans`),
-        fetch(`${API}/api/user/applications/pending`, { headers }),
         fetch(`${API}/api/user/applications`, { headers }),
       ]);
 
@@ -140,7 +138,6 @@ export default function ClientFinancesPage() {
       const availableFundsData = fundsRes2.ok ? await fundsRes2.json() : null;
       const availableLoansData = loansRes2.ok ? await loansRes2.json() : null;
       const savingsServices = savingsRes2.ok ? await savingsRes2.json() : null;
-      const pendingData = pendingRes.ok ? await pendingRes.json() : null;
       const allAppData = allAppRes.ok ? await allAppRes.json() : null;
 
       setInvestments(Array.isArray(investmentsData) ? investmentsData : []);
@@ -152,7 +149,6 @@ export default function ClientFinancesPage() {
       setAvailableSavings(Array.isArray(savingsServices) ? savingsServices : []);
       setAvailableFunds(Array.isArray(availableFundsData) ? availableFundsData : []);
       setAvailableLoans(Array.isArray(availableLoansData) ? availableLoansData : []);
-      setPendingApplications(Array.isArray(pendingData) ? pendingData : []);
       setAllApplications(Array.isArray(allAppData) ? allAppData : []);
 
       setLoading(false);

@@ -62,7 +62,8 @@ function Navbar({ title = 'RB COMMONWEALTH', showSearch = true, onSearch }: Navb
                 { label: 'Intelligence', path: '/dashboard', hide: !user?.is_admin },
                 { label: 'Documents', path: '/documents', hide: user?.is_admin },
                 { label: 'Finances', path: '/finances', hide: user?.is_admin },
-                { label: 'Learning', path: '/learning' }
+                { label: 'Learning', path: '/learning' },
+                { label: 'Library', path: '/library', hide: user }
               ].map((link) => !link.hide && (
                 <button
                   key={link.path}
@@ -239,7 +240,8 @@ function Navbar({ title = 'RB COMMONWEALTH', showSearch = true, onSearch }: Navb
               { label: 'Intelligence', path: '/dashboard', icon: <Activity size={16} />, hide: !user?.is_admin },
               { label: 'Documents', path: '/documents', icon: <FileText size={16} />, hide: user?.is_admin },
               { label: 'Finances', path: '/finances', icon: <DollarSign size={16} />, hide: user?.is_admin },
-              { label: 'Learning', path: '/learning', icon: <GraduationCap size={16} /> }
+              { label: 'Learning', path: '/learning', icon: <GraduationCap size={16} /> },
+              { label: 'Library', path: '/library', icon: <FileText size={16} />, hide: user }
             ].map((link) => !link.hide && (
               <button
                 key={link.path}

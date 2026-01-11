@@ -352,6 +352,43 @@ app.delete('/api/documents/:id', authMiddleware, (req, res) => {
   });
 });
 
+// Public: Get all documents (visible to all users)
+app.get('/api/public/documents', (req, res) => {
+  db.all(`
+    SELECT d.id, d.filename, d.file_size, d.file_type, d.uploaded_at, d.created_at, u.full_name as user_name, u.email as user_email
+    FROM documents d 
+    LEFT JOIN users u ON d.user_id = u.id 
+    ORDER BY d.created_at DESC
+  `, [], (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(rows || []);
+  });
+});
+
+// Public: Download document (visible to all users)
+app.get('/api/public/documents/:id/download', (req, res) => {
+  const id = req.params.id;
+  db.get('SELECT * FROM documents WHERE id = ?', [id], (err, row) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    
+    // Log download in audit if user is authenticated
+    const userId = req.user?.id;
+    if (userId) {
+      const auditId = uuidv4();
+      db.run(
+        "INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
+        [auditId, userId, 'download_document', 'document', id, `Downloaded document: ${row.filename}`],
+        (err) => {
+          if (err) console.error('Error logging download:', err);
+        }
+      );
+    }
+
+    res.download(row.file_path, row.filename);
+  });
+});
+
 // Create a route to make a user admin (protected by existing admin)
 app.post('/api/users/:id/make-admin', authMiddleware, (req, res) => {
   if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });

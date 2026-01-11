@@ -162,45 +162,6 @@ export default function ClientFinancesPage() {
     }
   };
 
-  const handleAddLoan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedService || !formData.amount) {
-      addToast('Please select a loan type and enter an amount', 'error');
-      return;
-    }
-
-    try {
-      const res = await fetch(`${API}/api/user/loans`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          loan_id: selectedService.id,
-          loan_type: selectedService.name,
-          principal_amount: parseFloat(formData.amount),
-          interest_rate: parseFloat(selectedService.interest_rate || 0),
-          repayment_period_months: parseInt(formData.tenure) || 12,
-        }),
-      });
-
-      if (res.ok) {
-        addToast('Loan application submitted successfully', 'success');
-        setFormData({ amount: '', tenure: '', serviceId: '', purchasePrice: '' });
-        setShowAddForm(null);
-        setSelectedService(null);
-        fetchData();
-      } else {
-        const error = await res.json();
-        addToast(error.error || 'Failed to submit loan application', 'error');
-      }
-    } catch (error) {
-      console.error('Failed to add loan:', error);
-      addToast('Error submitting loan application', 'error');
-    }
-  };
-
   const calculateDaysRemaining = (maturityDate: string) => {
     if (!maturityDate) return 0;
     const today = new Date();
@@ -939,6 +900,8 @@ export default function ClientFinancesPage() {
                 </form>
               </Card>
             )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {loans.map((loan) => {
                 const daysRemaining = calculateDaysRemaining(loan.maturity_date);
                 const totalPayments = loan.repayment_period_months;

@@ -3,7 +3,8 @@ const cors = require('cors');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const sqlite3 = require('sqlite3').verbose();
+// Use database abstraction (SQLite or Supabase)
+const { initializeDatabase } = require('./db');
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
@@ -12,8 +13,8 @@ const RSSParser = require('rss-parser');
 const parser = new RSSParser();
 const cheerio = require('cheerio');
 
-// Database configuration
-const DATABASE_TYPE = process.env.DATABASE_TYPE || 'sqlite';
+// Database configuration (default to Supabase-only)
+const DATABASE_TYPE = process.env.DATABASE_TYPE || 'supabase';
 const DB_PATH = path.join(__dirname, process.env.DATABASE_PATH || 'db.sqlite');
 const STORAGE_DIR = path.join(__dirname, 'storage');
 const UPLOAD_DIR = path.join(STORAGE_DIR, 'documents');
@@ -25,22 +26,36 @@ if (!fs.existsSync(PHOTO_DIR)) fs.mkdirSync(PHOTO_DIR, { recursive: true });
 const JWT_SECRET = process.env.SERVER_JWT_SECRET || 'dev-secret';
 const PORT = process.env.SERVER_PORT || 3001;
 
-const db = new sqlite3.Database(DB_PATH, (err) => {
-  if (err) console.error('Error opening database', err);
-  else {
-    // Basic migration: ensure address and photo_url columns exist
-    db.run('ALTER TABLE users ADD COLUMN address TEXT', (err) => {
-      if (err && !err.message.includes('duplicate column name')) {
-        // Silently ignore if column already exists
-      }
+let db = null;
+
+// Initialize database (Supabase by default). Server will start after DB is ready.
+initializeDatabase()
+  .then((database) => {
+    db = database;
+    if (db && db.type === 'sqlite') {
+      db.run('ALTER TABLE users ADD COLUMN address TEXT', (err) => {
+        if (err && !err.message.includes('duplicate column name')) {
+          // ignore
+        }
+      });
+      db.run('ALTER TABLE users ADD COLUMN photo_url TEXT', (err) => {
+        if (err && !err.message.includes('duplicate column name')) {
+          // ignore
+        }
+      });
+    }
+    // Start server after DB initialized (moved from bottom)
+    app.listen(PORT, () => {
+      console.log(`✅ Server running on port ${PORT}`);
+      console.log(`📦 Database Type: ${DATABASE_TYPE.toUpperCase()}`);
+      console.log(`📁 Database Path: ${DB_PATH}`);
+      console.log(`🔐 JWT secret: ${JWT_SECRET === 'dev-secret' ? 'dev-secret (change in production)' : 'configured'}`);
     });
-    db.run('ALTER TABLE users ADD COLUMN photo_url TEXT', (err) => {
-      if (err && !err.message.includes('duplicate column name')) {
-        // Silently ignore if column already exists
-      }
-    });
-  }
-});
+  })
+  .catch((err) => {
+    console.error('❌ Failed to initialize database:', err);
+    process.exit(1);
+  });
 const app = express();
 app.use(cors());
 app.use(express.json());

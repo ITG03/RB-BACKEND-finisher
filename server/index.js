@@ -1265,7 +1265,15 @@ app.post('/api/user/investments', authMiddleware, (req, res) => {
     [id, req.user.id, investment_service_id, name, service_type, amount_invested, expected_return || 0, duration_months || 12, maturity_date.toISOString()],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
-      res.json({ id, message: 'Investment created successfully' });
+      // create a corresponding transaction record
+      const txId = uuidv4();
+      db.run(
+        'INSERT INTO transactions (id, user_id, transaction_type, service_id, amount, currency, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [txId, req.user.id, 'investment', id, amount_invested, 'USD', `Investment application ${id}`, 'pending'],
+        () => {
+          res.json({ id, message: 'Investment created successfully', transaction_id: txId });
+        }
+      );
     }
   );
 });
@@ -1299,7 +1307,15 @@ app.post('/api/user/mutual-funds', authMiddleware, (req, res) => {
     [id, req.user.id, mutual_fund_id, fund_name, shares_held, purchase_price, current_value || shares_held * purchase_price, annual_return || 0],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
-      res.json({ id, message: 'Mutual fund added successfully' });
+      const txId = uuidv4();
+      const amount = current_value || (shares_held * purchase_price);
+      db.run(
+        'INSERT INTO transactions (id, user_id, transaction_type, service_id, amount, currency, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [txId, req.user.id, 'mutual_fund', id, amount, 'USD', `Mutual fund application ${id}`, 'pending'],
+        () => {
+          res.json({ id, message: 'Mutual fund added successfully', transaction_id: txId });
+        }
+      );
     }
   );
 });
@@ -1328,7 +1344,14 @@ app.post('/api/user/loans', authMiddleware, (req, res) => {
     [id, req.user.id, loan_id, loan_type, principal_amount, interest_rate || 0, repayment_period_months, monthly_payment || 0, maturity_date.toISOString(), principal_amount],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
-      res.json({ id, message: 'Loan added successfully' });
+      const txId = uuidv4();
+      db.run(
+        'INSERT INTO transactions (id, user_id, transaction_type, service_id, amount, currency, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [txId, req.user.id, 'loan', id, principal_amount, 'USD', `Loan application ${id}`, 'pending'],
+        () => {
+          res.json({ id, message: 'Loan added successfully', transaction_id: txId });
+        }
+      );
     }
   );
 });
@@ -1360,7 +1383,14 @@ app.post('/api/user/savings-plans', authMiddleware, (req, res) => {
     [id, req.user.id, savings_plan_id, plan_name, plan_type, principal_amount, interest_rate || 0, tenor_months, maturity_date.toISOString(), expectedValue, principal_amount],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
-      res.json({ id, message: 'Savings plan added successfully' });
+      const txId = uuidv4();
+      db.run(
+        'INSERT INTO transactions (id, user_id, transaction_type, service_id, amount, currency, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [txId, req.user.id, 'savings_plan', id, principal_amount, 'USD', `Savings plan application ${id}`, 'pending'],
+        () => {
+          res.json({ id, message: 'Savings plan added successfully', transaction_id: txId });
+        }
+      );
     }
   );
 });
@@ -1466,7 +1496,14 @@ app.post('/api/admin/applications/:type/:id/approve', authMiddleware, (req, res)
     [req.user.id, id],
     function(err) {
       if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true, message: `${type} approved successfully` });
+      // mark related transaction(s) as approved
+      db.run(
+        'UPDATE transactions SET status = ? WHERE service_id = ? AND transaction_type = ? AND status = ?',
+        ['approved', id, type, 'pending'],
+        () => {
+          res.json({ success: true, message: `${type} approved successfully` });
+        }
+      );
     }
   );
 });
@@ -1493,7 +1530,14 @@ app.post('/api/admin/applications/:type/:id/reject', authMiddleware, (req, res) 
     [req.user.id, reason || 'No reason provided', id],
     function(err) {
       if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true, message: `${type} rejected` });
+      // mark related transactions as rejected
+      db.run(
+        'UPDATE transactions SET status = ? WHERE service_id = ? AND transaction_type = ? AND status = ?',
+        ['rejected', id, type, 'pending'],
+        () => {
+          res.json({ success: true, message: `${type} rejected` });
+        }
+      );
     }
   );
 });
@@ -1725,6 +1769,101 @@ app.post('/api/admin/client/:userId/loans', authMiddleware, (req, res) => {
       res.json({ id, message: 'Loan application created for user' });
     }
   );
+});
+
+// Admin: Edit a user application
+app.put('/api/admin/applications/:type/:id', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { type, id } = req.params;
+  const updates = req.body;
+  
+  const tableMap = {
+    investment: 'user_investments',
+    mutual_fund: 'user_mutual_funds',
+    loan: 'user_loans',
+    savings_plan: 'user_savings_plans'
+  };
+  const table = tableMap[type];
+  if (!table) return res.status(400).json({ error: 'Invalid application type' });
+
+  // Dynamically build the update query
+  const fields = [];
+  const values = [];
+  for (const [key, value] of Object.entries(updates)) {
+    if (['id', 'user_id', 'created_at', 'updated_at'].includes(key)) continue;
+    fields.push(`${key} = ?`);
+    values.push(value);
+  }
+  
+  if (fields.length === 0) return res.status(400).json({ error: 'No fields to update' });
+  
+  fields.push('updated_at = datetime("now")');
+  values.push(id);
+  
+  db.run(`UPDATE ${table} SET ${fields.join(', ')} WHERE id = ?`, values, function(err) {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ success: true, message: 'Application updated successfully' });
+  });
+});
+
+// Admin: Delete a user application
+app.delete('/api/admin/applications/:type/:id', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { type, id } = req.params;
+  
+  const tableMap = {
+    investment: 'user_investments',
+    mutual_fund: 'user_mutual_funds',
+    loan: 'user_loans',
+    savings_plan: 'user_savings_plans'
+  };
+  const table = tableMap[type];
+  if (!table) return res.status(400).json({ error: 'Invalid application type' });
+
+  db.run(`DELETE FROM ${table} WHERE id = ?`, [id], function(err) {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ success: true, message: 'Application deleted successfully' });
+  });
+});
+
+// Client: Cancel a pending application
+app.delete('/api/user/applications/:type/:id', authMiddleware, (req, res) => {
+  const { type, id } = req.params;
+  const tableMap = {
+    investment: 'user_investments',
+    mutual_fund: 'user_mutual_funds',
+    loan: 'user_loans',
+    savings_plan: 'user_savings_plans'
+  };
+  const table = tableMap[type];
+  if (!table) return res.status(400).json({ error: 'Invalid application type' });
+
+  // Only allow cancelling if status is pending
+  db.get(`SELECT approval_status FROM ${table} WHERE id = ? AND user_id = ?`, [id, req.user.id], (err, row) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (!row) return res.status(404).json({ error: 'Application not found' });
+    if (row.approval_status !== 'pending') return res.status(400).json({ error: 'Only pending applications can be cancelled' });
+
+    db.run(`DELETE FROM ${table} WHERE id = ? AND user_id = ?`, [id, req.user.id], function(err) {
+      if (err) return res.status(500).json({ error: err.message });
+      // remove any related transactions
+      db.run('DELETE FROM transactions WHERE service_id = ? AND transaction_type = ?', [id, type], function(txErr) {
+        // ignore txErr for now but log
+        if (txErr) console.error('Error deleting related transactions:', txErr);
+        res.json({ success: true, message: 'Application cancelled successfully' });
+      });
+    });
+  });
+});
+
+// Admin: delete a transaction
+app.delete('/api/finances/transactions/:id', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { id } = req.params;
+  db.run('DELETE FROM transactions WHERE id = ?', [id], function(err) {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ success: true, message: 'Transaction deleted successfully' });
+  });
 });
 
 app.listen(PORT, () => {

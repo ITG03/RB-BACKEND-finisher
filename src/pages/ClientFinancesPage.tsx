@@ -15,6 +15,8 @@ import {
   Plus,
   Zap,
   Clock,
+  Trash2,
+  XCircle,
 } from 'lucide-react';
 
 interface Investment {
@@ -309,6 +311,31 @@ export default function ClientFinancesPage() {
       }
     } catch (error) {
       console.error('Failed to add loan:', error);
+    }
+  };
+
+  const handleCancel = async (type: string, id: string) => {
+    if (!token) return;
+    if (!confirm('Are you sure you want to cancel this application?')) return;
+
+    try {
+      const res = await fetch(`${API}/api/user/applications/${type}/${id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.ok) {
+        addToast('Application cancelled successfully', 'success');
+        fetchData();
+      } else {
+        const error = await res.json();
+        addToast(error.error || 'Failed to cancel application', 'error');
+      }
+    } catch (error) {
+      console.error('Failed to cancel application:', error);
+      addToast('Error cancelling application', 'error');
     }
   };
 
@@ -1252,6 +1279,17 @@ export default function ClientFinancesPage() {
                             </p>
                           )}
                         </div>
+                        {app.approval_status === 'pending' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                            onClick={() => handleCancel(app.type, app.id)}
+                          >
+                            <XCircle className="w-4 h-4 mr-1" />
+                            Cancel
+                          </Button>
+                        )}
                       </div>
                     </Card>
                   );

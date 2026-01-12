@@ -31,7 +31,7 @@ Beaotodus is a secure document management platform featuring a React-based front
 #### Language & Runtime
 **Language**: TypeScript (^5.5.3) / React (^18.3.1)
 **Build System**: Vite (^6.4.1)
-**Package Manager**: npm
+**Package Manager**: npm/pnpm
 
 #### Dependencies
 **Main Dependencies**:
@@ -67,7 +67,7 @@ npm run preview
 ---
 
 ### Backend (Beaotodus Server)
-**Configuration File**: `server/package.json`
+**Configuration File**: `server/package.json`, `server/fly.toml`, `server/railway.json`
 
 #### Language & Runtime
 **Language**: JavaScript (Node.js)
@@ -80,7 +80,7 @@ npm run preview
 - `sqlite3`: Local SQL database.
 - `bcrypt`, `jsonwebtoken`: Password hashing and JWT authentication.
 - `multer`: File upload handling.
-- `axios`, `rss-parser`: Data fetching and news integration.
+- `axios`, `rss-parser`, `cheerio`: Data fetching and news integration.
 - `uuid`: Unique identifier generation.
 
 #### Build & Installation
@@ -102,13 +102,13 @@ npm start
 - **Entry Point**: `server/index.js`
 - **Database**: `server/db.sqlite`
 - **Storage**: `server/storage/documents/`
-- **Admin Tools**: `server/make_admin.js`, `server/clear_users.js`, `server/list_users.js`
+- **Admin Tools**: `server/make_admin.js`, `server/clear_users.js`, `server/list_users.js`, `server/demote_clients.js`
 
 #### Key API Endpoints
 - **Auth**: `/api/signup`, `/api/login`, `/api/admin-signup`, `/api/profile`
 - **Documents**: `/api/upload`, `/api/documents`, `/api/documents/:id`
-- **Intelligence**: `/api/intelligence/search`, `/api/commodities/*`
-- **Audit Logs**: `/api/admin/audit-logs` (Admin-only)
+- **Intelligence**: `/api/intelligence/search`, `/api/commodities/*`, `/api/news`
+- **Audit Logs**: `/api/audit-logs` (Admin-only)
 
 ---
 
@@ -125,14 +125,15 @@ npm start
 
 ## Testing & Validation
 
-**Framework**: No automated test suite (Jest/Vitest) is currently configured.
+**Framework**: Manual verification scripts and toolsets.
 **Code Quality Tools**:
 - **Linting**: ESLint (`npm run lint`)
 - **Type Checking**: TypeScript compiler (`npm run typecheck`)
-**Manual Validation**: 
-- `test-audit-api.js`: Script for testing audit log endpoints.
+**Manual Validation Scripts**: 
+- `test-audit-api.js`: Verification for audit log API endpoints.
 - `generate-test-logs.js`: Script for populating test data.
 - `diagnose-audit.js`: Troubleshooting tool for audit log issues.
+- `debug-audit.js`: Deep inspection of audit log state.
 
 **Run Command**:
 ```bash

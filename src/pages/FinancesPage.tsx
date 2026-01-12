@@ -77,6 +77,7 @@ export default function FinancesPage() {
   const [savingsPlans, setSavingsPlans] = useState<SavingsPlan[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [showForm, setShowForm] = useState(false);
+  const [showTransactionsPanel, setShowTransactionsPanel] = useState(false);
   const [clients, setClients] = useState<{id:string;email:string;full_name:string}[]>([]);
   const [createForClient, setCreateForClient] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
@@ -119,6 +120,66 @@ export default function FinancesPage() {
     } catch (err) {
       console.error('Failed to fetch finances:', err);
       addToast('Failed to load finances data', 'error');
+    }
+  };
+
+  const handleApproveTransaction = async (txnId: string) => {
+    if (!token) return;
+    try {
+      const res = await fetch(`${API}/api/finances/transactions/${txnId}`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'approved' }),
+      });
+      if (res.ok) {
+        addToast('Transaction approved', 'success');
+        fetchData();
+      } else {
+        addToast('Failed to approve transaction', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      addToast('Error approving transaction', 'error');
+    }
+  };
+
+  const handleRejectTransaction = async (txnId: string) => {
+    if (!token) return;
+    try {
+      const res = await fetch(`${API}/api/finances/transactions/${txnId}`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'rejected' }),
+      });
+      if (res.ok) {
+        addToast('Transaction rejected', 'success');
+        fetchData();
+      } else {
+        addToast('Failed to reject transaction', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      addToast('Error rejecting transaction', 'error');
+    }
+  };
+
+  const handleDeleteTransaction = async (txnId: string) => {
+    if (!token) return;
+    if (!confirm('Delete this transaction?')) return;
+    try {
+      const res = await fetch(`${API}/api/finances/transactions/${txnId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (res.ok) {
+        addToast('Transaction deleted', 'success');
+        fetchData();
+      } else {
+        addToast('Failed to delete transaction', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      addToast('Error deleting transaction', 'error');
     }
   };
 
@@ -479,6 +540,12 @@ export default function FinancesPage() {
               <p className="text-zinc-400 mt-2">Manage investment services, funds, loans, and savings plans</p>
             </div>
           </div>
+        </div>
+
+        <div className="flex justify-end mb-6">
+          <Button onClick={() => setShowTransactionsPanel(!showTransactionsPanel)} className="bg-gradient-to-r from-indigo-600 to-indigo-700 text-white">
+            {showTransactionsPanel ? 'Hide Transactions' : 'View Transactions'}
+          </Button>
         </div>
 
         {/* Navigation Tabs - Enhanced */}
@@ -1195,6 +1262,7 @@ export default function FinancesPage() {
         )}
 
         {/* Transactions Dashboard */}
+        {showTransactionsPanel && (
         <div className="mt-12">
           <div className="flex items-center gap-4 mb-8">
             <div className="p-3 rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-700 shadow-lg">
@@ -1240,17 +1308,36 @@ export default function FinancesPage() {
                           <p className="text-zinc-400 text-sm">{new Date(transaction.created_at).toLocaleDateString()}</p>
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right flex flex-col items-end gap-2">
                         <p className={`text-lg font-bold ${transaction.type === 'investment' ? 'text-green-400' : 'text-red-400'}`}>
                           {transaction.type === 'investment' ? '+' : '-'}₹{(transaction.amount || 0).toLocaleString()}
                         </p>
-                        <Badge className={`mt-2 ${
-                          transaction.status === 'completed' 
-                            ? 'bg-green-600/20 text-green-400 border-green-600/30' 
-                            : 'bg-yellow-600/20 text-yellow-400 border-yellow-600/30'
-                        } border capitalize font-semibold`}>
-                          {transaction.status}
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge className={`mt-2 ${
+                            transaction.status === 'completed'
+                              ? 'bg-green-600/20 text-green-400 border-green-600/30'
+                              : transaction.status === 'approved'
+                                ? 'bg-green-600/10 text-green-300 border-green-600/20'
+                                : transaction.status === 'rejected'
+                                  ? 'bg-red-600/10 text-red-300 border-red-600/20'
+                                  : 'bg-yellow-600/20 text-yellow-400 border-yellow-600/30'
+                          } border capitalize font-semibold`}>
+                            {transaction.status}
+                          </Badge>
+                          {transaction.status === 'pending' && (
+                            <>
+                              <Button size="sm" onClick={() => handleApproveTransaction(transaction.id)} className="bg-green-600 text-white">
+                                Approve
+                              </Button>
+                              <Button size="sm" onClick={() => handleRejectTransaction(transaction.id)} className="bg-red-600 text-white">
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                          <Button size="sm" onClick={() => handleDeleteTransaction(transaction.id)} className="bg-zinc-700 text-white">
+                            Delete
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   ))

@@ -13,6 +13,30 @@ const RSSParser = require('rss-parser');
 const parser = new RSSParser();
 const cheerio = require('cheerio');
 
+// Load .env.local into process.env if present (simple parser)
+try {
+  const envPath = path.join(__dirname, '..', '.env.local');
+  if (fs.existsSync(envPath)) {
+    const content = fs.readFileSync(envPath, 'utf8');
+    content.split(/\r?\n/).forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) return;
+      const eq = trimmed.indexOf('=');
+      if (eq === -1) return;
+      const key = trimmed.substring(0, eq).trim();
+      let val = trimmed.substring(eq + 1).trim();
+      // Remove surrounding quotes if present
+      if ((val.startsWith("\"") && val.endsWith("\"")) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.substring(1, val.length - 1);
+      }
+      if (!process.env[key]) process.env[key] = val;
+    });
+    console.log('✅ Loaded .env.local into process.env');
+  }
+} catch (err) {
+  console.warn('⚠️ Could not load .env.local:', err.message);
+}
+
 // Database configuration (default to Supabase-only)
 const DATABASE_TYPE = process.env.DATABASE_TYPE || 'supabase';
 const DB_PATH = path.join(__dirname, process.env.DATABASE_PATH || 'db.sqlite');

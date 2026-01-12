@@ -12,13 +12,16 @@ const RSSParser = require('rss-parser');
 const parser = new RSSParser();
 const cheerio = require('cheerio');
 
-const DB_PATH = path.join(__dirname, 'db.sqlite');
+// Database configuration
+const DATABASE_TYPE = process.env.DATABASE_TYPE || 'sqlite';
+const DB_PATH = path.join(__dirname, process.env.DATABASE_PATH || 'db.sqlite');
 const STORAGE_DIR = path.join(__dirname, 'storage');
 const UPLOAD_DIR = path.join(STORAGE_DIR, 'documents');
 const PHOTO_DIR = path.join(STORAGE_DIR, 'photos');
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 if (!fs.existsSync(PHOTO_DIR)) fs.mkdirSync(PHOTO_DIR, { recursive: true });
 
+// Server configuration
 const JWT_SECRET = process.env.SERVER_JWT_SECRET || 'dev-secret';
 const PORT = process.env.SERVER_PORT || 3001;
 
@@ -1867,6 +1870,8 @@ app.delete('/api/finances/transactions/:id', authMiddleware, (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-  console.log(`JWT secret: ${JWT_SECRET === 'dev-secret' ? 'dev-secret (change in production)' : 'configured'}`);
+  console.log(`✅ Server running on port ${PORT}`);
+  console.log(`📦 Database Type: ${DATABASE_TYPE.toUpperCase()}`);
+  console.log(`📁 Database Path: ${DB_PATH}`);
+  console.log(`🔐 JWT secret: ${JWT_SECRET === 'dev-secret' ? 'dev-secret (change in production)' : 'configured'}`);
 });

@@ -1262,7 +1262,7 @@ export default function FinancesPage() {
         )}
 
         {/* Transactions Dashboard */}
-        {showTransactionsPanel && (
+        {showTransactionsPanel ? (
         <div className="mt-12">
           <div className="flex items-center gap-4 mb-8">
             <div className="p-3 rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-700 shadow-lg">
@@ -1351,6 +1351,7 @@ export default function FinancesPage() {
             </CardContent>
           </Card>
         </div>
+        ) : null}
       </div>
     </div>
   );

@@ -19,14 +19,22 @@ export default class ErrorBoundary extends React.Component<Props, { hasError: bo
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center p-8">
+        <div className="min-h-screen flex items-center justify-center p-8 bg-brand-alabaster dark:bg-brand-black">
           <div className="max-w-xl text-center">
-            <h2 className="text-2xl font-bold mb-4">Something went wrong</h2>
-            <p className="text-sm text-gray-600">An unexpected error occurred while rendering this view. Check the console for details.</p>
+            <h2 className="text-2xl font-bold mb-4 text-brand-prussian dark:text-brand-white">Something went wrong</h2>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+              {this.state.error?.message || 'An unexpected error occurred while rendering this view.'}
+            </p>
+            <button 
+              onClick={() => window.location.reload()}
+              className="px-6 py-2 bg-brand-orange text-brand-black font-bold rounded-lg hover:bg-brand-orange/90 transition-all"
+            >
+              Reload Page
+            </button>
           </div>
         </div>
       );
     }
-    return this.props.children as any;
+    return this.props.children;
   }
 }

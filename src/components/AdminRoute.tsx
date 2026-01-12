@@ -10,6 +10,10 @@ interface AdminRouteProps {
 export function AdminRoute({ children }: AdminRouteProps) {
   const { user, loading, isAdmin } = useAuth();
 
+  console.log('AdminRoute children:', children);
+  console.log('AdminRoute user:', user);
+  console.log('AdminRoute isAdmin:', isAdmin);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-brand-alabaster">
@@ -20,9 +24,7 @@ export function AdminRoute({ children }: AdminRouteProps) {
 
   if (!user) return <Navigate to="/login" />;
   return isAdmin ? (
-    <ErrorBoundary>
-      <>{children}</>
-    </ErrorBoundary>
+    <>{children}</>
   ) : (
     <Navigate to="/dashboard" />
   );

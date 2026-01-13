@@ -71,6 +71,7 @@ const init = () => {
       course_id TEXT NOT NULL,
       completed_materials TEXT,
       progress_percent INTEGER DEFAULT 0,
+      completed_at TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (user_id) REFERENCES users(id),
@@ -85,68 +86,12 @@ const init = () => {
     db.run(`CREATE INDEX IF NOT EXISTS idx_user_progress_user ON user_progress(user_id)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_user_progress_course ON user_progress(course_id)`);
 
-    // Financial services tables
-    db.run(`CREATE TABLE IF NOT EXISTS investment_services (
-      id TEXT PRIMARY KEY,
-      admin_id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      service_type TEXT NOT NULL,
-      description TEXT,
-      minimum_amount REAL DEFAULT 0,
-      expected_return TEXT,
-      duration TEXT,
-      status TEXT DEFAULT 'active',
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now'))
-    )`);
-
-    db.run(`CREATE TABLE IF NOT EXISTS mutual_funds (
-      id TEXT PRIMARY KEY,
-      admin_id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      risk_level TEXT NOT NULL,
-      current_value REAL DEFAULT 0,
-      annual_return REAL DEFAULT 0,
-      description TEXT,
-      allocation TEXT,
-      status TEXT DEFAULT 'active',
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now'))
-    )`);
-
-    db.run(`CREATE TABLE IF NOT EXISTS loans (
-      id TEXT PRIMARY KEY,
-      admin_id TEXT NOT NULL,
-      loan_type TEXT NOT NULL,
-      minimum_amount REAL DEFAULT 0,
-      maximum_amount REAL DEFAULT 0,
-      interest_rate REAL DEFAULT 0,
-      repayment_period TEXT,
-      description TEXT,
-      status TEXT DEFAULT 'active',
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now'))
-    )`);
-
-    db.run(`CREATE TABLE IF NOT EXISTS savings_plans (
-      id TEXT PRIMARY KEY,
-      admin_id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      plan_type TEXT NOT NULL,
-      interest_rate REAL DEFAULT 0,
-      minimum_deposit REAL DEFAULT 0,
-      tenor TEXT,
-      benefits TEXT,
-      status TEXT DEFAULT 'active',
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now'))
-    )`);
-
-    db.run(`CREATE TABLE IF NOT EXISTS transactions (
+    // Financial transactions table - unified system for all financial activities
+    db.run(`CREATE TABLE IF NOT EXISTS financial_transactions (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
       transaction_type TEXT NOT NULL,
-      service_id TEXT,
+      service_name TEXT NOT NULL,
       amount REAL NOT NULL,
       currency TEXT DEFAULT 'USD',
       status TEXT DEFAULT 'pending',
@@ -156,110 +101,45 @@ const init = () => {
       FOREIGN KEY (user_id) REFERENCES users(id)
     )`);
 
-    // User-specific investment products tables
-    db.run(`CREATE TABLE IF NOT EXISTS user_investments (
+    // Transaction payout records - for admin marking as paid out
+    db.run(`CREATE TABLE IF NOT EXISTS transaction_payouts (
       id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      investment_service_id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      service_type TEXT NOT NULL,
-      amount_invested REAL NOT NULL,
-      expected_return REAL DEFAULT 0,
-      duration_months INTEGER,
-      start_date TEXT DEFAULT (datetime('now')),
-      maturity_date TEXT,
-      approval_status TEXT DEFAULT 'pending',
-      approved_by TEXT,
-      approval_date TEXT,
-      rejection_reason TEXT,
-      status TEXT DEFAULT 'active',
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id),
-      FOREIGN KEY (investment_service_id) REFERENCES investment_services(id),
-      FOREIGN KEY (approved_by) REFERENCES users(id)
+      transaction_id TEXT NOT NULL,
+      payout_type TEXT NOT NULL,
+      amount REAL NOT NULL,
+      receipt_photo_url TEXT,
+      transaction_code TEXT NOT NULL,
+      marked_by TEXT NOT NULL,
+      marked_at TEXT DEFAULT (datetime('now')),
+      notes TEXT,
+      FOREIGN KEY (transaction_id) REFERENCES financial_transactions(id),
+      FOREIGN KEY (marked_by) REFERENCES users(id)
     )`);
 
-    db.run(`CREATE TABLE IF NOT EXISTS user_mutual_funds (
+    // Loan repayment records - for clients and admin to track repayments
+    db.run(`CREATE TABLE IF NOT EXISTS loan_repayments (
       id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      mutual_fund_id TEXT NOT NULL,
-      fund_name TEXT NOT NULL,
-      shares_held REAL NOT NULL,
-      purchase_price REAL NOT NULL,
-      current_value REAL NOT NULL,
-      annual_return REAL DEFAULT 0,
-      investment_date TEXT DEFAULT (datetime('now')),
-      approval_status TEXT DEFAULT 'pending',
-      approved_by TEXT,
-      approval_date TEXT,
-      rejection_reason TEXT,
-      status TEXT DEFAULT 'active',
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id),
-      FOREIGN KEY (mutual_fund_id) REFERENCES mutual_funds(id),
-      FOREIGN KEY (approved_by) REFERENCES users(id)
+      transaction_id TEXT NOT NULL,
+      amount REAL NOT NULL,
+      submitted_by TEXT NOT NULL,
+      receipt_photo_url TEXT,
+      transaction_code TEXT NOT NULL,
+      status TEXT DEFAULT 'submitted',
+      confirmed_by TEXT,
+      confirmed_at TEXT,
+      submitted_at TEXT DEFAULT (datetime('now')),
+      notes TEXT,
+      FOREIGN KEY (transaction_id) REFERENCES financial_transactions(id),
+      FOREIGN KEY (submitted_by) REFERENCES users(id),
+      FOREIGN KEY (confirmed_by) REFERENCES users(id)
     )`);
 
-    db.run(`CREATE TABLE IF NOT EXISTS user_loans (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      loan_id TEXT NOT NULL,
-      loan_type TEXT NOT NULL,
-      principal_amount REAL NOT NULL,
-      interest_rate REAL DEFAULT 0,
-      repayment_period_months INTEGER,
-      monthly_payment REAL NOT NULL,
-      disbursement_date TEXT DEFAULT (datetime('now')),
-      maturity_date TEXT,
-      remaining_balance REAL NOT NULL,
-      payments_made INTEGER DEFAULT 0,
-      approval_status TEXT DEFAULT 'pending',
-      approved_by TEXT,
-      approval_date TEXT,
-      rejection_reason TEXT,
-      status TEXT DEFAULT 'active',
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id),
-      FOREIGN KEY (loan_id) REFERENCES loans(id),
-      FOREIGN KEY (approved_by) REFERENCES users(id)
-    )`);
-
-    db.run(`CREATE TABLE IF NOT EXISTS user_savings_plans (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      savings_plan_id TEXT NOT NULL,
-      plan_name TEXT NOT NULL,
-      plan_type TEXT NOT NULL,
-      principal_amount REAL NOT NULL,
-      interest_rate REAL DEFAULT 0,
-      tenor_months INTEGER,
-      start_date TEXT DEFAULT (datetime('now')),
-      maturity_date TEXT,
-      expected_value REAL NOT NULL,
-      current_balance REAL NOT NULL,
-      approval_status TEXT DEFAULT 'pending',
-      approved_by TEXT,
-      approval_date TEXT,
-      rejection_reason TEXT,
-      status TEXT DEFAULT 'active',
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id),
-      FOREIGN KEY (savings_plan_id) REFERENCES savings_plans(id),
-      FOREIGN KEY (approved_by) REFERENCES users(id)
-    )`);
-
-    db.run(`CREATE INDEX IF NOT EXISTS idx_user_investments_user ON user_investments(user_id)`);
-    db.run(`CREATE INDEX IF NOT EXISTS idx_user_investments_approval ON user_investments(approval_status)`);
-    db.run(`CREATE INDEX IF NOT EXISTS idx_user_mutual_funds_user ON user_mutual_funds(user_id)`);
-    db.run(`CREATE INDEX IF NOT EXISTS idx_user_mutual_funds_approval ON user_mutual_funds(approval_status)`);
-    db.run(`CREATE INDEX IF NOT EXISTS idx_user_loans_user ON user_loans(user_id)`);
-    db.run(`CREATE INDEX IF NOT EXISTS idx_user_loans_approval ON user_loans(approval_status)`);
-    db.run(`CREATE INDEX IF NOT EXISTS idx_user_savings_plans_user ON user_savings_plans(user_id)`);
-    db.run(`CREATE INDEX IF NOT EXISTS idx_user_savings_plans_approval ON user_savings_plans(approval_status)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_financial_transactions_user ON financial_transactions(user_id)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_financial_transactions_status ON financial_transactions(status)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_financial_transactions_type ON financial_transactions(transaction_type)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_transaction_payouts_transaction ON transaction_payouts(transaction_id)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_loan_repayments_transaction ON loan_repayments(transaction_id)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_loan_repayments_status ON loan_repayments(status)`);
 
     console.log('Database initialized at', DB_PATH);
   });

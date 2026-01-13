@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, Trash2, Award, FileText, DollarSign } from 'lucide-react';
+import { ArrowLeft, Download, Trash2, Award, FileText, DollarSign, TrendingUp, PieChart, Briefcase, PiggyBank } from 'lucide-react';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -45,6 +45,13 @@ export default function AdminUserDetailsPage() {
   const navigate = useNavigate();
   const [userDetails, setUserDetails] = useState<UserDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [financialData, setFinancialData] = useState<any>({
+    applications: [],
+    payouts: [],
+    cancellations: [],
+    rejections: [],
+  });
   const API = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
   useEffect(() => {
@@ -61,12 +68,42 @@ export default function AdminUserDetailsPage() {
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
       setUserDetails(data);
+      
+      // Load financial data
+      loadFinancialData(userId);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load user details';
       addToast(message, 'error');
       navigate('/admin');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadFinancialData = async (userId: string) => {
+    try {
+      const headers = { Authorization: `Bearer ${token}` };
+      const res = await fetch(`${API}/api/finances/transactions/${userId}`, { headers });
+      const transactions = res.ok ? await res.json() : [];
+
+      // Group transactions by type
+      const grouped = {
+        applications: transactions.filter((t: any) => t.transaction_type === 'application'),
+        payouts: transactions.filter((t: any) => t.transaction_type === 'payout'),
+        cancellations: transactions.filter((t: any) => t.transaction_type === 'cancellation'),
+        rejections: transactions.filter((t: any) => t.transaction_type === 'rejection'),
+      };
+
+      setFinancialData(grouped);
+    } catch (err) {
+      // Financial endpoints might fail, just set empty data
+      console.error('Failed to load financial data:', err);
+      setFinancialData({
+        applications: [],
+        payouts: [],
+        cancellations: [],
+        rejections: [],
+      });
     }
   };
 
@@ -218,7 +255,7 @@ export default function AdminUserDetailsPage() {
             { label: 'Documents', value: documents.length, icon: FileText },
             { label: 'Transactions', value: transactions.length, icon: DollarSign },
             { label: 'Courses Completed', value: completedCourses.length, icon: Award },
-            { label: 'Account Type', value: user.is_admin ? 'Admin' : 'User', isText: true },
+            { label: 'Financial Transactions', value: (financialData?.applications?.length || 0) + (financialData?.payouts?.length || 0) + (financialData?.cancellations?.length || 0) + (financialData?.rejections?.length || 0), icon: TrendingUp },
           ].map((stat, idx) => {
             const IconComponent = stat.icon;
             return (
@@ -231,7 +268,7 @@ export default function AdminUserDetailsPage() {
               }`}
             >
               <div className="flex items-center gap-3">
-                {!stat.isText && IconComponent && (
+                {IconComponent && (
                   <div className={`p-2.5 rounded-lg ${isDark ? 'bg-brand-orange/20' : 'bg-brand-orange/10'}`}>
                     <IconComponent className="w-5 h-5 text-brand-orange" />
                   </div>
@@ -447,7 +484,195 @@ export default function AdminUserDetailsPage() {
             </div>
           )}
         </div>
+
+        {/* Financial Products Section */}
+        {financialData && (
+          <div className="mt-8">
+            <div className="flex items-center gap-3 mb-4">
+              <DollarSign className="w-6 h-6 text-brand-orange" />
+              <h2 className={`text-2xl font-bold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>
+                Financial Products
+              </h2>
+            </div>
+
+            {/* Financial Summary Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+              <FinancialSummaryCard
+                icon={TrendingUp}
+                label="Applications"
+                count={financialData?.applications?.length || 0}
+                total={financialData?.applications?.reduce((sum: number, txn: any) => sum + (txn.amount || 0), 0) || 0}
+                isDark={isDark}
+              />
+              <FinancialSummaryCard
+                icon={PieChart}
+                label="Payouts"
+                count={financialData?.payouts?.length || 0}
+                total={financialData?.payouts?.reduce((sum: number, txn: any) => sum + (txn.amount || 0), 0) || 0}
+                isDark={isDark}
+              />
+              <FinancialSummaryCard
+                icon={Briefcase}
+                label="Cancellations"
+                count={financialData?.cancellations?.length || 0}
+                total={financialData?.cancellations?.reduce((sum: number, txn: any) => sum + (txn.amount || 0), 0) || 0}
+                isDark={isDark}
+              />
+              <FinancialSummaryCard
+                icon={PiggyBank}
+                label="Rejections"
+                count={financialData?.rejections?.length || 0}
+                total={financialData?.rejections?.reduce((sum: number, txn: any) => sum + (txn.amount || 0), 0) || 0}
+                isDark={isDark}
+              />
+            </div>
+
+            {/* Applications */}
+            {financialData.applications?.length > 0 && (
+              <FinancialProductTable
+                title="Applications"
+                icon={TrendingUp}
+                items={financialData.applications}
+                columns={['service_name', 'amount', 'status', 'created_at']}
+                isDark={isDark}
+              />
+            )}
+
+            {/* Payouts */}
+            {financialData.payouts?.length > 0 && (
+              <FinancialProductTable
+                title="Payouts"
+                icon={PieChart}
+                items={financialData.payouts}
+                columns={['service_name', 'amount', 'status', 'payout_code', 'marked_at']}
+                isDark={isDark}
+              />
+            )}
+
+            {/* Cancellations */}
+            {financialData.cancellations?.length > 0 && (
+              <FinancialProductTable
+                title="Cancellations"
+                icon={Briefcase}
+                items={financialData.cancellations}
+                columns={['service_name', 'amount', 'status', 'created_at']}
+                isDark={isDark}
+              />
+            )}
+
+            {/* Rejections */}
+            {financialData.rejections?.length > 0 && (
+              <FinancialProductTable
+                title="Rejections"
+                icon={PiggyBank}
+                items={financialData.rejections}
+                columns={['service_name', 'amount', 'status', 'notes', 'created_at']}
+                isDark={isDark}
+              />
+            )}
+
+            {!financialData.applications?.length && !financialData.payouts?.length &&
+              !financialData.cancellations?.length && !financialData.rejections?.length && (
+              <div className={`p-8 rounded-lg text-center ${
+                isDark ? 'bg-brand-prussian/20 text-brand-alabaster/70' : 'bg-brand-white text-brand-prussian/70'
+              }`}>
+                No financial transactions
+              </div>
+            )}
+          </div>
+        )}
       </main>
+    </div>
+  );
+}
+
+function FinancialSummaryCard({ icon: Icon, label, count, total, isDark }: any) {
+  return (
+    <div className={`rounded-lg border p-4 ${
+      isDark
+        ? 'bg-brand-prussian/20 border-brand-prussian/60'
+        : 'bg-brand-white border-brand-alabaster'
+    }`}>
+      <div className="flex items-start gap-3 mb-3">
+        {Icon && (
+          <div className={`p-2 rounded-lg ${isDark ? 'bg-brand-orange/20' : 'bg-brand-orange/10'}`}>
+            <Icon className="w-4 h-4 text-brand-orange" />
+          </div>
+        )}
+        <div>
+          <p className={`text-xs font-medium ${isDark ? 'text-brand-alabaster/60' : 'text-brand-prussian/60'}`}>
+            {label}
+          </p>
+          <p className={`text-lg font-bold mt-1 ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>
+            ${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <p className={`text-xs mt-1 ${isDark ? 'text-brand-alabaster/50' : 'text-brand-prussian/50'}`}>
+            {count} product{count !== 1 ? 's' : ''}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FinancialProductTable({ title, icon: Icon, items, columns, isDark }: any) {
+  const formatValue = (col: string, value: any) => {
+    if (value === null || value === undefined) return '-';
+    const isAmount = col.includes('amount') || col.includes('price') || col.includes('return') || col.includes('value') || col.includes('balance') || col.includes('payment');
+    const isRate = col.includes('interest_rate');
+    const isDate = col.includes('date');
+    
+    if (isAmount && typeof value === 'number') {
+      return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+    if (isRate && typeof value === 'number') {
+      return `${value.toFixed(2)}%`;
+    }
+    if (isDate && typeof value === 'string') {
+      return new Date(value).toLocaleDateString();
+    }
+    return value;
+  };
+
+  return (
+    <div className="mb-6">
+      <div className="flex items-center gap-3 mb-3">
+        {Icon && <Icon className="w-5 h-5 text-brand-orange" />}
+        <h3 className={`font-semibold text-lg ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>
+          {title}
+        </h3>
+      </div>
+      <div className={`rounded-lg border overflow-hidden ${
+        isDark
+          ? 'bg-brand-prussian/20 border-brand-prussian/60'
+          : 'bg-brand-white border-brand-alabaster'
+      }`}>
+        <table className="w-full text-sm">
+          <thead className={`${isDark ? 'bg-brand-prussian' : 'bg-brand-alabaster'}`}>
+            <tr>
+              {columns.map((col: string) => (
+                <th key={col} className={`px-4 py-3 text-left font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>
+                  {col
+                    .split('_')
+                    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                    .join(' ')}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className={`divide-y ${isDark ? 'divide-brand-prussian/40' : 'divide-brand-alabaster'}`}>
+            {items.map((item: any, idx: number) => (
+              <tr key={idx} className={isDark ? 'hover:bg-brand-prussian/40' : 'hover:bg-brand-alabaster/30'}>
+                {columns.map((col: string) => (
+                  <td key={col} className={`px-4 py-3 ${isDark ? 'text-brand-alabaster' : 'text-brand-prussian'}`}>
+                    {formatValue(col, item[col])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

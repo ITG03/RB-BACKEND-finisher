@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 // Use database abstraction (SQLite or Supabase)
 const { initializeDatabase } = require('./db');
+const { calculateProductDetails } = require('./calculations');
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
@@ -174,68 +175,101 @@ app.post('/api/profile/photo', authMiddleware, upload.single('photo'), (req, res
 app.post('/api/signup', async (req, res) => {
   const { email, password, full_name, address } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'email and password required' });
-  const hashed = await bcrypt.hash(password, 10);
-  const id = uuidv4();
   
-  // Check if this is the first user (make them admin)
-  db.get('SELECT COUNT(*) as count FROM users', [], async (err, row) => {
-    if (err) return res.status(500).json({ error: err.message });
-    const isFirstUser = row.count === 0;
+  if (!db) {
+    console.error('Database not initialized');
+    return res.status(500).json({ error: 'Database not initialized' });
+  }
+  
+  try {
+    const hashed = await bcrypt.hash(password, 10);
+    const id = uuidv4();
     
-    db.run(
-      'INSERT INTO users (id, email, password, full_name, address, is_admin) VALUES (?, ?, ?, ?, ?, ?)',
-      [id, email, hashed, full_name || null, address || null, isFirstUser ? 1 : 0],
-      function (err) {
-        if (err) return res.status(500).json({ error: err.message });
-        
-        // Log user signup (log for audit - use user id as admin_id for client signups)
-        const auditId = uuidv4();
-        db.run(
-          "INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
-          [auditId, id, 'user_signup', 'user', id, `New user signed up: ${email} (${full_name || 'No name'})`],
-          (err) => {
-            if (err) console.error('Error logging signup:', err);
-          }
-        );
-        
-        const user = { id, email, full_name, address, is_admin: isFirstUser ? 1 : 0 };
-        const token = generateToken(user);
-        res.json({ user, token, message: isFirstUser ? 'Welcome! You are the first admin user.' : 'Signup successful' });
+    // Check if this is the first user (make them admin)
+    db.get('SELECT COUNT(*) as count FROM users', [], async (err, row) => {
+      if (err) {
+        console.error('Signup count query error:', err);
+        return res.status(500).json({ error: err.message });
       }
-    );
-  });
+      const isFirstUser = row.count === 0;
+      
+      db.run(
+        'INSERT INTO users (id, email, password, full_name, address, is_admin) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, email, hashed, full_name || null, address || null, isFirstUser ? 1 : 0],
+        function (err) {
+          if (err) {
+            console.error('Signup insert error:', err);
+            return res.status(500).json({ error: err.message });
+          }
+          
+          // Log user signup (log for audit - use user id as admin_id for client signups)
+          const auditId = uuidv4();
+          db.run(
+            "INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
+            [auditId, id, 'user_signup', 'user', id, `New user signed up: ${email} (${full_name || 'No name'})`],
+            (err) => {
+              if (err) console.error('Error logging signup:', err);
+            }
+          );
+          
+          const user = { id, email, full_name, address, is_admin: isFirstUser ? 1 : 0 };
+          const token = generateToken(user);
+          res.json({ user, token, message: isFirstUser ? 'Welcome! You are the first admin user.' : 'Signup successful' });
+        }
+      );
+    });
+  } catch (err) {
+    console.error('Signup error:', err);
+    res.status(500).json({ error: 'Signup failed' });
+  }
 });
 
 // Login
 app.post('/api/login', (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'email and password required' });
+  
+  if (!db) {
+    console.error('Database not initialized');
+    return res.status(500).json({ error: 'Database not initialized' });
+  }
+  
   db.get('SELECT * FROM users WHERE email = ?', [email], async (err, row) => {
-    if (err) return res.status(500).json({ error: err.message });
+    if (err) {
+      console.error('Login query error:', err);
+      return res.status(500).json({ error: err.message });
+    }
     if (!row) return res.status(400).json({ error: 'Invalid credentials' });
-    const match = await bcrypt.compare(password, row.password);
-    if (!match) return res.status(400).json({ error: 'Invalid credentials' });
-    const user = { 
-      id: row.id, 
-      email: row.email, 
-      full_name: row.full_name, 
-      address: row.address,
-      photo_url: row.photo_url,
-      is_admin: row.is_admin 
-    };
-    const token = generateToken(user);
+    
+    try {
+      const match = await bcrypt.compare(password, row.password);
+      if (!match) return res.status(400).json({ error: 'Invalid credentials' });
+      
+      const user = { 
+        id: row.id, 
+        email: row.email, 
+        full_name: row.full_name, 
+        address: row.address,
+        photo_url: row.photo_url,
+        is_admin: row.is_admin 
+      };
+      const token = generateToken(user);
 
-    // Log login
-    const auditId = uuidv4();
-    db.run(
-      "INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
-      [auditId, row.id, 'user_login', 'user', row.id, `User logged in: ${row.email}`],
-      (err) => {
-        if (err) console.error('Error logging login:', err);
-      }
-    );
+      // Log login
+      const auditId = uuidv4();
+      db.run(
+        "INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
+        [auditId, row.id, 'user_login', 'user', row.id, `User logged in: ${row.email}`],
+        (err) => {
+          if (err) console.error('Error logging login:', err);
+        }
+      );
 
-    res.json({ user, token });
+      res.json({ user, token });
+    } catch (err) {
+      console.error('Login error:', err);
+      res.status(500).json({ error: 'Login failed' });
+    }
   });
 });
 
@@ -256,27 +290,28 @@ app.post('/api/upload', authMiddleware, upload.single('file'), (req, res) => {
     if (err) return res.status(500).json({ error: err.message });
 
     const docId = uuidv4();
-    const stmt = db.prepare(
-      'INSERT INTO documents (id, user_id, filename, file_path, file_size, file_type) VALUES (?, ?, ?, ?, ?, ?)'
-    );
-    stmt.run(docId, userId, file.originalname, destPath, file.size, file.mimetype, function (err) {
-      if (err) return res.status(500).json({ error: err.message });
-      
-      // Log upload
-      const auditId = uuidv4();
-      db.run(
-        "INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
-        [auditId, userId, 'upload_document', 'document', docId, `Uploaded document: ${file.originalname}`],
-        (err) => {
-          if (err) console.error('Error logging upload:', err);
-        }
-      );
-
-      db.get('SELECT * FROM documents WHERE id = ?', [docId], (err, row) => {
+    db.run(
+      'INSERT INTO documents (id, user_id, filename, file_path, file_size, file_type, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime("now"))',
+      [docId, userId, file.originalname, destPath, file.size, file.mimetype],
+      function (err) {
         if (err) return res.status(500).json({ error: err.message });
-        res.json(row);
-      });
-    });
+        
+        // Log upload
+        const auditId = uuidv4();
+        db.run(
+          "INSERT INTO audit_logs (id, user_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))",
+          [auditId, userId, 'upload_document', 'document', docId, `Uploaded document: ${file.originalname}`],
+          (err) => {
+            if (err) console.error('Error logging upload:', err);
+          }
+        );
+
+        db.get('SELECT * FROM documents WHERE id = ?', [docId], (err, row) => {
+          if (err) return res.status(500).json({ error: err.message });
+          res.json(row);
+        });
+      }
+    );
   });
 });
 
@@ -541,6 +576,169 @@ app.delete('/api/users/:id', authMiddleware, (req, res) => {
         );
       });
     });
+  });
+});
+
+// Admin: Get user's investments
+// Get all transactions for a user (admin or self)
+app.get('/api/finances/transactions/:userId', authMiddleware, (req, res) => {
+  const userId = req.params.userId;
+  if (req.user.id !== userId && !req.user.is_admin) {
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+  
+  db.all(`
+    SELECT ft.*, 
+           tp.id as payout_id, tp.receipt_photo_url, tp.transaction_code as payout_code, tp.marked_at,
+           lr.id as repayment_id, lr.receipt_photo_url as repayment_photo, lr.transaction_code as repayment_code, lr.status as repayment_status
+    FROM financial_transactions ft
+    LEFT JOIN transaction_payouts tp ON ft.id = tp.transaction_id
+    LEFT JOIN loan_repayments lr ON ft.id = lr.transaction_id
+    WHERE ft.user_id = ?
+    ORDER BY ft.created_at DESC
+  `, [userId], (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(rows || []);
+  });
+});
+
+// Get transactions by type (admin view)
+app.get('/api/finances/transactions-by-type/:type', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const type = req.params.type; // 'application', 'payout', 'cancellation', 'rejection'
+  
+  db.all(`
+    SELECT ft.*, u.full_name, u.email,
+           tp.id as payout_id, tp.receipt_photo_url, tp.transaction_code as payout_code, tp.marked_at,
+           lr.id as repayment_id, lr.receipt_photo_url as repayment_photo, lr.transaction_code as repayment_code, lr.status as repayment_status
+    FROM financial_transactions ft
+    JOIN users u ON ft.user_id = u.id
+    LEFT JOIN transaction_payouts tp ON ft.id = tp.transaction_id
+    LEFT JOIN loan_repayments lr ON ft.id = lr.transaction_id
+    WHERE ft.transaction_type = ?
+    ORDER BY ft.created_at DESC
+  `, [type], (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(rows || []);
+  });
+});
+
+// Create a new transaction
+app.post('/api/finances/transactions', authMiddleware, (req, res) => {
+  const { transaction_type, service_name, amount, notes } = req.body;
+  const id = uuidv4();
+  const user_id = req.user.id;
+  
+  db.run(
+    `INSERT INTO financial_transactions (id, user_id, transaction_type, service_name, amount, status, notes, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 'pending', ?, datetime('now'), datetime('now'))`,
+    [id, user_id, transaction_type, service_name, amount, notes],
+    function(err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ id, message: 'Transaction created' });
+    }
+  );
+});
+
+// Admin: Mark transaction as paid out with receipt and code
+app.post('/api/finances/transactions/:transactionId/mark-payout', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { payout_type, amount, receipt_photo_url, transaction_code, notes } = req.body;
+  const transactionId = req.params.transactionId;
+  const id = uuidv4();
+  
+  db.run(
+    `INSERT INTO transaction_payouts (id, transaction_id, payout_type, amount, receipt_photo_url, transaction_code, marked_by, marked_at, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`,
+    [id, transactionId, payout_type, amount, receipt_photo_url, transaction_code, req.user.id, notes],
+    function(err) {
+      if (err) return res.status(500).json({ error: err.message });
+      
+      // Update transaction status to paid out
+      db.run(
+        `UPDATE financial_transactions SET status = 'paid_out', updated_at = datetime('now') WHERE id = ?`,
+        [transactionId],
+        (updateErr) => {
+          if (updateErr) return res.status(500).json({ error: updateErr.message });
+          res.json({ id, message: 'Transaction marked as paid out' });
+        }
+      );
+    }
+  );
+});
+
+// Client: Submit loan repayment
+app.post('/api/finances/transactions/:transactionId/submit-repayment', authMiddleware, (req, res) => {
+  const { amount, receipt_photo_url, transaction_code, notes } = req.body;
+  const transactionId = req.params.transactionId;
+  const id = uuidv4();
+  
+  // Verify the transaction belongs to the user
+  db.get('SELECT * FROM financial_transactions WHERE id = ? AND user_id = ?', 
+    [transactionId, req.user.id], (err, txn) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (!txn) return res.status(404).json({ error: 'Transaction not found' });
+    
+    db.run(
+      `INSERT INTO loan_repayments (id, transaction_id, amount, submitted_by, receipt_photo_url, transaction_code, status, submitted_at, notes)
+       VALUES (?, ?, ?, ?, ?, ?, 'submitted', datetime('now'), ?)`,
+      [id, transactionId, amount, req.user.id, receipt_photo_url, transaction_code, notes],
+      function(repayErr) {
+        if (repayErr) return res.status(500).json({ error: repayErr.message });
+        res.json({ id, message: 'Repayment submitted' });
+      }
+    );
+  });
+});
+
+// Admin: Confirm loan repayment received
+app.post('/api/finances/repayments/:repaymentId/confirm', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { notes } = req.body;
+  const repaymentId = req.params.repaymentId;
+  
+  db.run(
+    `UPDATE loan_repayments SET status = 'confirmed', confirmed_by = ?, confirmed_at = datetime('now') WHERE id = ?`,
+    [req.user.id, repaymentId],
+    function(err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ message: 'Repayment confirmed' });
+    }
+  );
+});
+
+// Admin: Reject or cancel transaction
+app.post('/api/finances/transactions/:transactionId/reject', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { reason } = req.body;
+  const transactionId = req.params.transactionId;
+  
+  db.run(
+    `UPDATE financial_transactions SET status = 'rejected', notes = ?, updated_at = datetime('now') WHERE id = ?`,
+    [reason, transactionId],
+    function(err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ message: 'Transaction rejected' });
+    }
+  );
+});
+
+// Admin: Get summary of all transactions
+app.get('/api/finances/dashboard-summary', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  
+  db.get(`
+    SELECT 
+      COUNT(*) as total_transactions,
+      SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+      SUM(CASE WHEN status = 'paid_out' THEN 1 ELSE 0 END) as paid_out_count,
+      SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_count,
+      SUM(CASE WHEN status = 'paid_out' THEN amount ELSE 0 END) as total_paid_out,
+      SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END) as total_pending
+    FROM financial_transactions
+  `, (err, row) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(row || {});
   });
 });
 
@@ -1063,194 +1261,133 @@ app.post('/api/learning/courses/:id/progress', authMiddleware, (req, res) => {
   });
 });
 
+// Mark course as complete (100% progress)
+app.post('/api/learning/courses/:id/complete', authMiddleware, (req, res) => {
+  const courseId = req.params.id;
+  const userId = req.user.id;
+  
+  db.get('SELECT * FROM user_progress WHERE user_id = ? AND course_id = ?', [userId, courseId], (err, progress) => {
+    if (err) return res.status(500).json({ error: err.message });
+    
+    if (!progress) {
+      return res.status(404).json({ error: 'Course progress not found' });
+    }
+    
+    // Mark course as completed
+    db.run(
+      'UPDATE user_progress SET progress_percent = 100, completed_at = datetime("now"), updated_at = datetime("now") WHERE id = ?',
+      [progress.id],
+      (err) => {
+        if (err) return res.status(500).json({ error: err.message });
+        
+        // Log course completion
+        const auditId = uuidv4();
+        db.run(
+          "INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
+          [auditId, userId, 'complete_course', 'course', courseId, `Completed course with 100% progress`],
+          (err) => {
+            if (err) console.error('Error logging course completion:', err);
+          }
+        );
+        
+        res.json({ success: true, message: 'Course marked as complete', progress_percent: 100, completed_at: new Date().toISOString() });
+      }
+    );
+  });
+});
+
 // ============ FINANCES ENDPOINTS ============
 
 // Investment Services
 app.post('/api/finances/investment-services', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  const { name, service_type, description, minimum_amount, expected_return, duration } = req.body;
-  if (!name || !service_type) return res.status(400).json({ error: 'name and service_type required' });
-  
-  const id = uuidv4();
-  db.run(
-    'INSERT INTO investment_services (id, admin_id, name, service_type, description, minimum_amount, expected_return, duration) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, req.user.id, name, service_type, description, minimum_amount || 0, expected_return, duration],
-    function (err) {
-      if (err) return res.status(500).json({ error: err.message });
-      const auditId = uuidv4();
-      db.run("INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))", [auditId, req.user.id, 'create_investment', 'service', id, `Created investment service: ${name}`], () => {});
-      res.json({ id, name, service_type, description, minimum_amount, expected_return, duration });
-    }
-  );
+  // Legacy endpoint - old investment services table removed
+  // Use /api/finances/transactions for new transaction system
+  res.status(410).json({ error: 'Investment services management has been deprecated. Please use the transaction system.' });
 });
 
 app.get('/api/finances/investment-services', (req, res) => {
-  db.all('SELECT * FROM investment_services WHERE status = "active" ORDER BY created_at DESC', [], (err, rows) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json(rows || []);
-  });
+  // Legacy endpoint - return empty array (old products removed)
+  // Use /api/finances/transactions for new transaction system
+  res.json([]);
 });
 
 app.put('/api/finances/investment-services/:id', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  const { name, service_type, description, minimum_amount, expected_return, duration } = req.body;
-  db.run(
-    'UPDATE investment_services SET name = ?, service_type = ?, description = ?, minimum_amount = ?, expected_return = ?, duration = ?, updated_at = datetime("now") WHERE id = ?',
-    [name, service_type, description, minimum_amount, expected_return, duration, req.params.id],
-    function (err) {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true });
-    }
-  );
+  // Legacy endpoint - old investment services table removed
+  res.status(410).json({ error: 'Investment services management has been deprecated.' });
 });
 
 app.delete('/api/finances/investment-services/:id', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  db.run('UPDATE investment_services SET status = "inactive", updated_at = datetime("now") WHERE id = ?', [req.params.id], function (err) {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json({ success: true });
-  });
+  // Legacy endpoint - old investment services table removed
+  res.status(410).json({ error: 'Investment services management has been deprecated.' });
 });
 
 // Mutual Funds
 app.post('/api/finances/mutual-funds', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  const { name, risk_level, current_value, annual_return, description, allocation } = req.body;
-  if (!name || !risk_level) return res.status(400).json({ error: 'name and risk_level required' });
-  
-  const id = uuidv4();
-  db.run(
-    'INSERT INTO mutual_funds (id, admin_id, name, risk_level, current_value, annual_return, description, allocation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, req.user.id, name, risk_level, current_value || 0, annual_return || 0, description, allocation],
-    function (err) {
-      if (err) return res.status(500).json({ error: err.message });
-      const auditId = uuidv4();
-      db.run("INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))", [auditId, req.user.id, 'create_mutual_fund', 'fund', id, `Created mutual fund: ${name}`], () => {});
-      res.json({ id, name, risk_level, current_value, annual_return, description, allocation });
-    }
-  );
+  // Legacy endpoint - old mutual funds table removed
+  // Use /api/finances/transactions for new transaction system
+  res.status(410).json({ error: 'Mutual funds management has been deprecated. Please use the transaction system.' });
 });
 
 app.get('/api/finances/mutual-funds', (req, res) => {
-  db.all('SELECT * FROM mutual_funds WHERE status = "active" ORDER BY created_at DESC', [], (err, rows) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json(rows || []);
-  });
+  // Legacy endpoint - return empty array (old products removed)
+  // Use /api/finances/transactions for new transaction system
+  res.json([]);
 });
 
 app.put('/api/finances/mutual-funds/:id', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  const { name, risk_level, current_value, annual_return, description, allocation } = req.body;
-  db.run(
-    'UPDATE mutual_funds SET name = ?, risk_level = ?, current_value = ?, annual_return = ?, description = ?, allocation = ?, updated_at = datetime("now") WHERE id = ?',
-    [name, risk_level, current_value, annual_return, description, allocation, req.params.id],
-    function (err) {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true });
-    }
-  );
+  // Legacy endpoint - old mutual funds table removed
+  res.status(410).json({ error: 'Mutual funds management has been deprecated.' });
 });
 
 app.delete('/api/finances/mutual-funds/:id', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  db.run('UPDATE mutual_funds SET status = "inactive", updated_at = datetime("now") WHERE id = ?', [req.params.id], function (err) {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json({ success: true });
-  });
+  // Legacy endpoint - old mutual funds table removed
+  res.status(410).json({ error: 'Mutual funds management has been deprecated.' });
 });
 
 // Loans
 app.post('/api/finances/loans', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  const { loan_type, minimum_amount, maximum_amount, interest_rate, repayment_period, description } = req.body;
-  if (!loan_type) return res.status(400).json({ error: 'loan_type required' });
-  
-  const id = uuidv4();
-  db.run(
-    'INSERT INTO loans (id, admin_id, loan_type, minimum_amount, maximum_amount, interest_rate, repayment_period, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, req.user.id, loan_type, minimum_amount || 0, maximum_amount || 0, interest_rate || 0, repayment_period, description],
-    function (err) {
-      if (err) return res.status(500).json({ error: err.message });
-      const auditId = uuidv4();
-      db.run("INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))", [auditId, req.user.id, 'create_loan', 'loan', id, `Created loan type: ${loan_type}`], () => {});
-      res.json({ id, loan_type, minimum_amount, maximum_amount, interest_rate, repayment_period, description });
-    }
-  );
+  // Legacy endpoint - old loans table removed
+  // Use /api/finances/transactions for new transaction system
+  res.status(410).json({ error: 'Loans management has been deprecated. Please use the transaction system.' });
 });
 
 app.get('/api/finances/loans', (req, res) => {
-  db.all('SELECT * FROM loans WHERE status = "active" ORDER BY created_at DESC', [], (err, rows) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json(rows || []);
-  });
+  // Legacy endpoint - return empty array (old products removed)
+  // Use /api/finances/transactions for new transaction system
+  res.json([]);
 });
 
 app.put('/api/finances/loans/:id', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  const { loan_type, minimum_amount, maximum_amount, interest_rate, repayment_period, description } = req.body;
-  db.run(
-    'UPDATE loans SET loan_type = ?, minimum_amount = ?, maximum_amount = ?, interest_rate = ?, repayment_period = ?, description = ?, updated_at = datetime("now") WHERE id = ?',
-    [loan_type, minimum_amount, maximum_amount, interest_rate, repayment_period, description, req.params.id],
-    function (err) {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true });
-    }
-  );
+  // Legacy endpoint - old loans table removed
+  res.status(410).json({ error: 'Loans management has been deprecated.' });
 });
 
 app.delete('/api/finances/loans/:id', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  db.run('UPDATE loans SET status = "inactive", updated_at = datetime("now") WHERE id = ?', [req.params.id], function (err) {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json({ success: true });
-  });
+  // Legacy endpoint - old loans table removed
+  res.status(410).json({ error: 'Loans management has been deprecated.' });
 });
 
 // Savings Plans
 app.post('/api/finances/savings-plans', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  const { name, plan_type, interest_rate, minimum_deposit, tenor, benefits } = req.body;
-  if (!name || !plan_type) return res.status(400).json({ error: 'name and plan_type required' });
-  
-  const id = uuidv4();
-  db.run(
-    'INSERT INTO savings_plans (id, admin_id, name, plan_type, interest_rate, minimum_deposit, tenor, benefits) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, req.user.id, name, plan_type, interest_rate || 0, minimum_deposit || 0, tenor, benefits],
-    function (err) {
-      if (err) return res.status(500).json({ error: err.message });
-      const auditId = uuidv4();
-      db.run("INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))", [auditId, req.user.id, 'create_savings_plan', 'plan', id, `Created savings plan: ${name}`], () => {});
-      res.json({ id, name, plan_type, interest_rate, minimum_deposit, tenor, benefits });
-    }
-  );
+  // Legacy endpoint - old savings plans table removed
+  // Use /api/finances/transactions for new transaction system
+  res.status(410).json({ error: 'Savings plans management has been deprecated. Please use the transaction system.' });
 });
 
 app.get('/api/finances/savings-plans', (req, res) => {
-  db.all('SELECT * FROM savings_plans WHERE status = "active" ORDER BY created_at DESC', [], (err, rows) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json(rows || []);
-  });
+  // Legacy endpoint - return empty array (old products removed)
+  // Use /api/finances/transactions for new transaction system
+  res.json([]);
 });
 
 app.put('/api/finances/savings-plans/:id', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  const { name, plan_type, interest_rate, minimum_deposit, tenor, benefits } = req.body;
-  db.run(
-    'UPDATE savings_plans SET name = ?, plan_type = ?, interest_rate = ?, minimum_deposit = ?, tenor = ?, benefits = ?, updated_at = datetime("now") WHERE id = ?',
-    [name, plan_type, interest_rate, minimum_deposit, tenor, benefits, req.params.id],
-    function (err) {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true });
-    }
-  );
+  // Legacy endpoint - old savings plans table removed
+  res.status(410).json({ error: 'Savings plans management has been deprecated.' });
 });
 
 app.delete('/api/finances/savings-plans/:id', authMiddleware, (req, res) => {
-  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  db.run('UPDATE savings_plans SET status = "inactive", updated_at = datetime("now") WHERE id = ?', [req.params.id], function (err) {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json({ success: true });
-  });
+  // Legacy endpoint - old savings plans table removed
+  res.status(410).json({ error: 'Savings plans management has been deprecated.' });
 });
 
 // Transactions
@@ -1295,183 +1432,134 @@ app.put('/api/finances/transactions/:id', authMiddleware, (req, res) => {
 
 // User Investments
 app.post('/api/user/investments', authMiddleware, (req, res) => {
-  const { investment_service_id, name, service_type, amount_invested, expected_return, duration_months } = req.body;
-  if (!investment_service_id || !amount_invested) return res.status(400).json({ error: 'investment_service_id and amount_invested required' });
+  const { transaction_type, service_name, amount } = req.body;
+  if (!transaction_type || !service_name || !amount) return res.status(400).json({ error: 'transaction_type, service_name, and amount required' });
   
   const id = uuidv4();
-  const maturity_date = new Date();
-  maturity_date.setMonth(maturity_date.getMonth() + (duration_months || 12));
-  
   db.run(
-    'INSERT INTO user_investments (id, user_id, investment_service_id, name, service_type, amount_invested, expected_return, duration_months, maturity_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, req.user.id, investment_service_id, name, service_type, amount_invested, expected_return || 0, duration_months || 12, maturity_date.toISOString()],
+    'INSERT INTO financial_transactions (id, user_id, transaction_type, service_name, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime("now"))',
+    [id, req.user.id, transaction_type, service_name, amount, 'pending'],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
-      // create a corresponding transaction record
-      const txId = uuidv4();
-      db.run(
-        'INSERT INTO transactions (id, user_id, transaction_type, service_id, amount, currency, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [txId, req.user.id, 'investment', id, amount_invested, 'USD', `Investment application ${id}`, 'pending'],
-        () => {
-          res.json({ id, message: 'Investment created successfully', transaction_id: txId });
-        }
-      );
+      const auditId = uuidv4();
+      db.run("INSERT INTO audit_logs (id, user_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))", [auditId, req.user.id, 'apply_investment', 'transaction', id, `Applied for investment: ${service_name}`], () => {});
+      res.json({ id, message: 'Application submitted successfully' });
     }
   );
 });
 
 app.get('/api/user/investments', authMiddleware, (req, res) => {
-  db.all('SELECT * FROM user_investments WHERE user_id = ? ORDER BY created_at DESC', [req.user.id], (err, rows) => {
-    if (err) {
-      console.error('Error fetching user investments:', err);
-      return res.status(200).json([]);
-    }
-    res.json(rows || []);
-  });
+  // Legacy endpoint - old user_investments table removed
+  // Use /api/user/applications for new transaction system
+  res.json([]);
 });
 
 app.get('/api/user/investments/:id', authMiddleware, (req, res) => {
-  db.get('SELECT * FROM user_investments WHERE id = ? AND user_id = ?', [req.params.id, req.user.id], (err, row) => {
-    if (err) return res.status(500).json({ error: err.message });
-    if (!row) return res.status(404).json({ error: 'Investment not found' });
-    res.json(row);
-  });
+  // Legacy endpoint - old user_investments table removed
+  res.status(404).json({ error: 'Investment not found (legacy endpoint removed)' });
 });
 
 // User Mutual Funds
 app.post('/api/user/mutual-funds', authMiddleware, (req, res) => {
-  const { mutual_fund_id, fund_name, shares_held, purchase_price, current_value, annual_return } = req.body;
-  if (!mutual_fund_id || !shares_held || !purchase_price) return res.status(400).json({ error: 'mutual_fund_id, shares_held, purchase_price required' });
+  const { transaction_type, service_name, amount } = req.body;
+  if (!transaction_type || !service_name || !amount) return res.status(400).json({ error: 'transaction_type, service_name, and amount required' });
   
   const id = uuidv4();
   db.run(
-    'INSERT INTO user_mutual_funds (id, user_id, mutual_fund_id, fund_name, shares_held, purchase_price, current_value, annual_return) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, req.user.id, mutual_fund_id, fund_name, shares_held, purchase_price, current_value || shares_held * purchase_price, annual_return || 0],
+    'INSERT INTO financial_transactions (id, user_id, transaction_type, service_name, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime("now"))',
+    [id, req.user.id, transaction_type, service_name, amount, 'pending'],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
-      const txId = uuidv4();
-      const amount = current_value || (shares_held * purchase_price);
-      db.run(
-        'INSERT INTO transactions (id, user_id, transaction_type, service_id, amount, currency, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [txId, req.user.id, 'mutual_fund', id, amount, 'USD', `Mutual fund application ${id}`, 'pending'],
-        () => {
-          res.json({ id, message: 'Mutual fund added successfully', transaction_id: txId });
-        }
-      );
+      const auditId = uuidv4();
+      db.run("INSERT INTO audit_logs (id, user_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))", [auditId, req.user.id, 'apply_mutual_fund', 'transaction', id, `Applied for mutual fund: ${service_name}`], () => {});
+      res.json({ id, message: 'Application submitted successfully' });
     }
   );
 });
 
 app.get('/api/user/mutual-funds', authMiddleware, (req, res) => {
-  db.all('SELECT * FROM user_mutual_funds WHERE user_id = ? ORDER BY created_at DESC', [req.user.id], (err, rows) => {
-    if (err) {
-      console.error('Error fetching user mutual funds:', err);
-      return res.status(200).json([]);
-    }
-    res.json(rows || []);
-  });
+  // Legacy endpoint - old user_mutual_funds table removed
+  // Use /api/user/applications for new transaction system
+  res.json([]);
 });
 
 // User Loans
 app.post('/api/user/loans', authMiddleware, (req, res) => {
-  const { loan_id, loan_type, principal_amount, interest_rate, repayment_period_months, monthly_payment } = req.body;
-  if (!loan_id || !principal_amount || !repayment_period_months) return res.status(400).json({ error: 'loan_id, principal_amount, repayment_period_months required' });
+  const { transaction_type, service_name, amount } = req.body;
+  if (!transaction_type || !service_name || !amount) return res.status(400).json({ error: 'transaction_type, service_name, and amount required' });
   
   const id = uuidv4();
-  const maturity_date = new Date();
-  maturity_date.setMonth(maturity_date.getMonth() + repayment_period_months);
-  
   db.run(
-    'INSERT INTO user_loans (id, user_id, loan_id, loan_type, principal_amount, interest_rate, repayment_period_months, monthly_payment, maturity_date, remaining_balance) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, req.user.id, loan_id, loan_type, principal_amount, interest_rate || 0, repayment_period_months, monthly_payment || 0, maturity_date.toISOString(), principal_amount],
+    'INSERT INTO financial_transactions (id, user_id, transaction_type, service_name, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime("now"))',
+    [id, req.user.id, transaction_type, service_name, amount, 'pending'],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
-      const txId = uuidv4();
-      db.run(
-        'INSERT INTO transactions (id, user_id, transaction_type, service_id, amount, currency, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [txId, req.user.id, 'loan', id, principal_amount, 'USD', `Loan application ${id}`, 'pending'],
-        () => {
-          res.json({ id, message: 'Loan added successfully', transaction_id: txId });
-        }
-      );
+      const auditId = uuidv4();
+      db.run("INSERT INTO audit_logs (id, user_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))", [auditId, req.user.id, 'apply_loan', 'transaction', id, `Applied for loan: ${service_name}`], () => {});
+      res.json({ id, message: 'Application submitted successfully' });
     }
   );
 });
 
 app.get('/api/user/loans', authMiddleware, (req, res) => {
-  db.all('SELECT * FROM user_loans WHERE user_id = ? ORDER BY created_at DESC', [req.user.id], (err, rows) => {
-    if (err) {
-      console.error('Error fetching user loans:', err);
-      return res.status(200).json([]);
-    }
-    res.json(rows || []);
-  });
+  // Legacy endpoint - old user_loans table removed
+  // Use /api/user/applications for new transaction system
+  res.json([]);
 });
 
 // User Savings Plans
 app.post('/api/user/savings-plans', authMiddleware, (req, res) => {
-  const { savings_plan_id, plan_name, plan_type, principal_amount, interest_rate, tenor_months } = req.body;
-  if (!savings_plan_id || !principal_amount || !tenor_months) return res.status(400).json({ error: 'savings_plan_id, principal_amount, tenor_months required' });
+  const { transaction_type, service_name, amount } = req.body;
+  if (!transaction_type || !service_name || !amount) return res.status(400).json({ error: 'transaction_type, service_name, and amount required' });
   
   const id = uuidv4();
-  const maturity_date = new Date();
-  maturity_date.setMonth(maturity_date.getMonth() + tenor_months);
-  
-  // Calculate expected value with compound interest
-  const expectedValue = principal_amount * Math.pow(1 + (interest_rate || 0) / 100 / 12, tenor_months);
-  
   db.run(
-    'INSERT INTO user_savings_plans (id, user_id, savings_plan_id, plan_name, plan_type, principal_amount, interest_rate, tenor_months, maturity_date, expected_value, current_balance) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, req.user.id, savings_plan_id, plan_name, plan_type, principal_amount, interest_rate || 0, tenor_months, maturity_date.toISOString(), expectedValue, principal_amount],
+    'INSERT INTO financial_transactions (id, user_id, transaction_type, service_name, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime("now"))',
+    [id, req.user.id, transaction_type, service_name, amount, 'pending'],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
-      const txId = uuidv4();
-      db.run(
-        'INSERT INTO transactions (id, user_id, transaction_type, service_id, amount, currency, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [txId, req.user.id, 'savings_plan', id, principal_amount, 'USD', `Savings plan application ${id}`, 'pending'],
-        () => {
-          res.json({ id, message: 'Savings plan added successfully', transaction_id: txId });
-        }
-      );
+      const auditId = uuidv4();
+      db.run("INSERT INTO audit_logs (id, user_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))", [auditId, req.user.id, 'apply_savings_plan', 'transaction', id, `Applied for savings plan: ${service_name}`], () => {});
+      res.json({ id, message: 'Application submitted successfully' });
     }
   );
 });
 
 app.get('/api/user/savings-plans', authMiddleware, (req, res) => {
-  db.all('SELECT * FROM user_savings_plans WHERE user_id = ? ORDER BY created_at DESC', [req.user.id], (err, rows) => {
-    if (err) {
-      console.error('Error fetching user savings plans:', err);
-      return res.status(200).json([]);
-    }
-    res.json(rows || []);
-  });
+  // Legacy endpoint - old user_savings_plans table removed
+  // Use /api/user/applications for new transaction system
+  res.json([]);
 });
 
 // Get user financial summary
 app.get('/api/user/financial-summary', authMiddleware, (req, res) => {
-  const summary = {};
-  
-  db.all('SELECT SUM(amount_invested) as total_invested, COUNT(*) as count FROM user_investments WHERE user_id = ? AND approval_status = "approved"', [req.user.id], (err, invRows) => {
-    if (err) console.error('Error fetching investments summary:', err);
-    if (invRows && invRows[0]) summary.investments = invRows[0];
-    
-    db.all('SELECT SUM(current_value) as total_value, COUNT(*) as count FROM user_mutual_funds WHERE user_id = ? AND approval_status = "approved"', [req.user.id], (err, fundRows) => {
-      if (err) console.error('Error fetching funds summary:', err);
-      if (fundRows && fundRows[0]) summary.mutual_funds = fundRows[0];
-      
-      db.all('SELECT SUM(principal_amount) as total_borrowed, SUM(remaining_balance) as total_outstanding, COUNT(*) as count FROM user_loans WHERE user_id = ? AND approval_status = "approved"', [req.user.id], (err, loanRows) => {
-        if (err) console.error('Error fetching loans summary:', err);
-        if (loanRows && loanRows[0]) summary.loans = loanRows[0];
-        
-        db.all('SELECT SUM(principal_amount) as total_saved, SUM(expected_value) as total_expected, COUNT(*) as count FROM user_savings_plans WHERE user_id = ? AND approval_status = "approved"', [req.user.id], (err, savingsRows) => {
-          if (err) console.error('Error fetching savings summary:', err);
-          if (savingsRows && savingsRows[0]) summary.savings = savingsRows[0];
-          
-          res.json(summary);
+  db.all(
+    'SELECT transaction_type, COUNT(*) as count, SUM(amount) as total_amount, status FROM financial_transactions WHERE user_id = ? GROUP BY transaction_type, status',
+    [req.user.id],
+    (err, rows) => {
+      if (err) {
+        console.error('Error fetching financial summary:', err);
+        return res.status(200).json({ total_approved: 0, total_pending: 0, transaction_types: {} });
+      }
+      const summary = { total_approved: 0, total_pending: 0, transaction_types: {} };
+      if (rows) {
+        rows.forEach(row => {
+          if (!summary.transaction_types[row.transaction_type]) {
+            summary.transaction_types[row.transaction_type] = { approved: 0, pending: 0, total: 0 };
+          }
+          summary.transaction_types[row.transaction_type].total += row.count;
+          if (row.status === 'approved') {
+            summary.transaction_types[row.transaction_type].approved += row.count;
+            summary.total_approved += row.total_amount || 0;
+          } else if (row.status === 'pending') {
+            summary.transaction_types[row.transaction_type].pending += row.count;
+            summary.total_pending += row.total_amount || 0;
+          }
         });
-      });
-    });
-  });
+      }
+      res.json(summary);
+    }
+  );
 });
 
 // ADMIN APPROVAL ENDPOINTS
@@ -1522,30 +1610,16 @@ app.get('/api/admin/applications/pending', authMiddleware, (req, res) => {
 app.post('/api/admin/applications/:type/:id/approve', authMiddleware, (req, res) => {
   if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
   
-  const { type, id } = req.params;
-  const tableMap = {
-    investment: 'user_investments',
-    mutual_fund: 'user_mutual_funds',
-    loan: 'user_loans',
-    savings_plan: 'user_savings_plans'
-  };
-  
-  const table = tableMap[type];
-  if (!table) return res.status(400).json({ error: 'Invalid application type' });
+  const { id } = req.params;
   
   db.run(
-    `UPDATE ${table} SET approval_status = 'approved', approved_by = ?, approval_date = datetime('now') WHERE id = ?`,
-    [req.user.id, id],
+    'UPDATE financial_transactions SET status = ? WHERE id = ?',
+    ['approved', id],
     function(err) {
       if (err) return res.status(500).json({ error: err.message });
-      // mark related transaction(s) as approved
-      db.run(
-        'UPDATE transactions SET status = ? WHERE service_id = ? AND transaction_type = ? AND status = ?',
-        ['approved', id, type, 'pending'],
-        () => {
-          res.json({ success: true, message: `${type} approved successfully` });
-        }
-      );
+      const auditId = uuidv4();
+      db.run("INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))", [auditId, req.user.id, 'approve_application', 'transaction', id, `Approved application: ${id}`], () => {});
+      res.json({ success: true, message: 'Application approved successfully' });
     }
   );
 });
@@ -1554,32 +1628,17 @@ app.post('/api/admin/applications/:type/:id/approve', authMiddleware, (req, res)
 app.post('/api/admin/applications/:type/:id/reject', authMiddleware, (req, res) => {
   if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
   
-  const { type, id } = req.params;
+  const { id } = req.params;
   const { reason } = req.body;
   
-  const tableMap = {
-    investment: 'user_investments',
-    mutual_fund: 'user_mutual_funds',
-    loan: 'user_loans',
-    savings_plan: 'user_savings_plans'
-  };
-  
-  const table = tableMap[type];
-  if (!table) return res.status(400).json({ error: 'Invalid application type' });
-  
   db.run(
-    `UPDATE ${table} SET approval_status = 'rejected', approved_by = ?, approval_date = datetime('now'), rejection_reason = ? WHERE id = ?`,
-    [req.user.id, reason || 'No reason provided', id],
+    'UPDATE financial_transactions SET status = ? WHERE id = ?',
+    ['rejected', id],
     function(err) {
       if (err) return res.status(500).json({ error: err.message });
-      // mark related transactions as rejected
-      db.run(
-        'UPDATE transactions SET status = ? WHERE service_id = ? AND transaction_type = ? AND status = ?',
-        ['rejected', id, type, 'pending'],
-        () => {
-          res.json({ success: true, message: `${type} rejected` });
-        }
-      );
+      const auditId = uuidv4();
+      db.run("INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))", [auditId, req.user.id, 'reject_application', 'transaction', id, `Rejected application: ${id} - Reason: ${reason || 'Not provided'}`], () => {});
+      res.json({ success: true, message: 'Application rejected successfully' });
     }
   );
 });
@@ -1587,35 +1646,10 @@ app.post('/api/admin/applications/:type/:id/reject', authMiddleware, (req, res) 
 // Get all client applications (admin view all clients)
 app.get('/api/admin/client/:userId/applications', authMiddleware, (req, res) => {
   if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  
   const { userId } = req.params;
-  const applications = [];
-  let completed = 0;
-  
-  db.all('SELECT * FROM user_investments WHERE user_id = ? ORDER BY created_at DESC', [userId], (err, investments) => {
-    if (investments) applications.push(...investments.map(i => ({ ...i, type: 'investment' })));
-    completed++;
-    
-    if (completed === 4) return res.json(applications);
-    
-    db.all('SELECT * FROM user_mutual_funds WHERE user_id = ? ORDER BY created_at DESC', [userId], (err, funds) => {
-      if (funds) applications.push(...funds.map(f => ({ ...f, type: 'mutual_fund' })));
-      completed++;
-      
-      if (completed === 4) return res.json(applications);
-      
-      db.all('SELECT * FROM user_loans WHERE user_id = ? ORDER BY created_at DESC', [userId], (err, loans) => {
-        if (loans) applications.push(...loans.map(l => ({ ...l, type: 'loan' })));
-        completed++;
-        
-        if (completed === 4) return res.json(applications);
-        
-        db.all('SELECT * FROM user_savings_plans WHERE user_id = ? ORDER BY created_at DESC', [userId], (err, savings) => {
-          if (savings) applications.push(...savings.map(s => ({ ...s, type: 'savings_plan' })));
-          res.json(applications);
-        });
-      });
-    });
+  db.all('SELECT id, user_id, transaction_type as type, service_name as name, amount, status as approval_status, created_at FROM financial_transactions WHERE user_id = ? ORDER BY created_at DESC', [userId], (err, applications) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(applications || []);
   });
 });
 
@@ -1623,43 +1657,13 @@ app.get('/api/admin/client/:userId/applications', authMiddleware, (req, res) => 
 app.get('/api/user/applications/pending', authMiddleware, (req, res) => {
   const userId = req.user.id;
   
+  // Get pending applications from new transaction system
   db.all(
-    'SELECT id, name, service_type, amount_invested, approval_status, created_at FROM user_investments WHERE user_id = ? AND approval_status = ?',
+    'SELECT id, user_id, transaction_type as type, service_name as name, amount, status as approval_status, created_at FROM financial_transactions WHERE user_id = ? AND status = ? ORDER BY created_at DESC',
     [userId, 'pending'],
-    (err, investments) => {
+    (err, applications) => {
       if (err) return res.status(500).json({ error: err.message });
-      
-      db.all(
-        'SELECT id, fund_name, shares_held, approval_status, created_at FROM user_mutual_funds WHERE user_id = ? AND approval_status = ?',
-        [userId, 'pending'],
-        (err, funds) => {
-          if (err) return res.status(500).json({ error: err.message });
-          
-          db.all(
-            'SELECT id, loan_type, principal_amount, approval_status, created_at FROM user_loans WHERE user_id = ? AND approval_status = ?',
-            [userId, 'pending'],
-            (err, loans) => {
-              if (err) return res.status(500).json({ error: err.message });
-              
-              db.all(
-                'SELECT id, plan_name, principal_amount, approval_status, created_at FROM user_savings_plans WHERE user_id = ? AND approval_status = ?',
-                [userId, 'pending'],
-                (err, savings) => {
-                  if (err) return res.status(500).json({ error: err.message });
-                  
-                  const applications = [];
-                  if (investments) applications.push(...investments.map(i => ({ ...i, type: 'investment' })));
-                  if (funds) applications.push(...funds.map(f => ({ ...f, type: 'mutual_fund' })));
-                  if (loans) applications.push(...loans.map(l => ({ ...l, type: 'loan' })));
-                  if (savings) applications.push(...savings.map(s => ({ ...s, type: 'savings_plan' })));
-                  
-                  res.json(applications);
-                }
-              );
-            }
-          );
-        }
-      );
+      res.json(applications || []);
     }
   );
 });
@@ -1668,43 +1672,13 @@ app.get('/api/user/applications/pending', authMiddleware, (req, res) => {
 app.get('/api/user/applications', authMiddleware, (req, res) => {
   const userId = req.user.id;
   
+  // Get applications from new transaction system
   db.all(
-    'SELECT id, name, service_type, amount_invested, approval_status, created_at FROM user_investments WHERE user_id = ? ORDER BY created_at DESC',
+    'SELECT id, user_id, transaction_type as type, service_name as name, amount, status as approval_status, created_at FROM financial_transactions WHERE user_id = ? ORDER BY created_at DESC',
     [userId],
-    (err, investments) => {
+    (err, applications) => {
       if (err) return res.status(500).json({ error: err.message });
-      
-      db.all(
-        'SELECT id, fund_name, shares_held, approval_status, created_at FROM user_mutual_funds WHERE user_id = ? ORDER BY created_at DESC',
-        [userId],
-        (err, funds) => {
-          if (err) return res.status(500).json({ error: err.message });
-          
-          db.all(
-            'SELECT id, loan_type, principal_amount, approval_status, created_at FROM user_loans WHERE user_id = ? ORDER BY created_at DESC',
-            [userId],
-            (err, loans) => {
-              if (err) return res.status(500).json({ error: err.message });
-              
-              db.all(
-                'SELECT id, plan_name, principal_amount, approval_status, created_at FROM user_savings_plans WHERE user_id = ? ORDER BY created_at DESC',
-                [userId],
-                (err, savings) => {
-                  if (err) return res.status(500).json({ error: err.message });
-                  
-                  const applications = [];
-                  if (investments) applications.push(...investments.map(i => ({ ...i, type: 'investment' })));
-                  if (funds) applications.push(...funds.map(f => ({ ...f, type: 'mutual_fund' })));
-                  if (loans) applications.push(...loans.map(l => ({ ...l, type: 'loan' })));
-                  if (savings) applications.push(...savings.map(s => ({ ...s, type: 'savings_plan' })));
-                  
-                  res.json(applications.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
-                }
-              );
-            }
-          );
-        }
-      );
+      res.json(applications || []);
     }
   );
 });
@@ -1719,22 +1693,139 @@ app.get('/api/admin/clients', authMiddleware, (req, res) => {
   });
 });
 
+// FINANCIAL PRODUCTS ENDPOINTS (Admin only)
+
+// Calculate product details (for previewing calculations before creating product)
+app.post('/api/admin/products/calculate/:type', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { type } = req.params;
+  const params = req.body;
+  
+  try {
+    const calculation = calculateProductDetails(type, params);
+    if (!calculation) {
+      return res.status(400).json({ error: `Invalid parameters for ${type} calculation` });
+    }
+    res.json(calculation);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Get all financial products by type
+app.get('/api/admin/products/:type', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { type } = req.params;
+  
+  db.all(
+    'SELECT * FROM financial_products WHERE product_type = ? AND status = "active" ORDER BY name',
+    [type],
+    (err, rows) => {
+      if (err) return res.status(500).json({ error: err.message });
+      if (rows) {
+        rows.forEach(row => {
+          if (row.calculation_params) {
+            row.calculation_params = JSON.parse(row.calculation_params);
+          }
+        });
+      }
+      res.json(rows || []);
+    }
+  );
+});
+
+// Create new financial product
+app.post('/api/admin/products', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { product_type, name, description, min_amount, max_amount, base_rate, duration_months, calculation_params } = req.body;
+  
+  if (!product_type || !name) return res.status(400).json({ error: 'product_type and name required' });
+  if (!['loan', 'mutual_fund', 'savings_plan', 'investment'].includes(product_type)) {
+    return res.status(400).json({ error: 'Invalid product_type. Must be one of: loan, mutual_fund, savings_plan, investment' });
+  }
+  
+  const id = uuidv4();
+  db.run(
+    'INSERT INTO financial_products (id, admin_id, product_type, name, description, min_amount, max_amount, base_rate, duration_months, calculation_params, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime("now"))',
+    [id, req.user.id, product_type, name, description || null, min_amount || null, max_amount || null, base_rate || 0, duration_months || null, JSON.stringify(calculation_params || {})],
+    function (err) {
+      if (err) return res.status(500).json({ error: err.message });
+      const auditId = uuidv4();
+      db.run(
+        "INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))",
+        [auditId, req.user.id, 'create_product', 'financial_product', id, `Created ${product_type}: ${name}`],
+        () => {}
+      );
+      db.get('SELECT * FROM financial_products WHERE id = ?', [id], (err, row) => {
+        if (err) return res.status(500).json({ error: err.message });
+        if (row && row.calculation_params) row.calculation_params = JSON.parse(row.calculation_params);
+        res.json(row);
+      });
+    }
+  );
+});
+
+// Update financial product
+app.put('/api/admin/products/:id', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { id } = req.params;
+  const { name, description, min_amount, max_amount, base_rate, duration_months, calculation_params, status } = req.body;
+  
+  db.run(
+    'UPDATE financial_products SET name = ?, description = ?, min_amount = ?, max_amount = ?, base_rate = ?, duration_months = ?, calculation_params = ?, status = ?, updated_at = datetime("now") WHERE id = ?',
+    [name, description || null, min_amount || null, max_amount || null, base_rate || 0, duration_months || null, JSON.stringify(calculation_params || {}), status || 'active', id],
+    function (err) {
+      if (err) return res.status(500).json({ error: err.message });
+      const auditId = uuidv4();
+      db.run(
+        "INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))",
+        [auditId, req.user.id, 'update_product', 'financial_product', id, `Updated product: ${id}`],
+        () => {}
+      );
+      db.get('SELECT * FROM financial_products WHERE id = ?', [id], (err, row) => {
+        if (err) return res.status(500).json({ error: err.message });
+        if (row && row.calculation_params) row.calculation_params = JSON.parse(row.calculation_params);
+        res.json(row);
+      });
+    }
+  );
+});
+
+// Delete financial product
+app.delete('/api/admin/products/:id', authMiddleware, (req, res) => {
+  if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
+  const { id } = req.params;
+  
+  db.run(
+    'UPDATE financial_products SET status = ? WHERE id = ?',
+    ['inactive', id],
+    function (err) {
+      if (err) return res.status(500).json({ error: err.message });
+      const auditId = uuidv4();
+      db.run(
+        "INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))",
+        [auditId, req.user.id, 'delete_product', 'financial_product', id, `Deleted product: ${id}`],
+        () => {}
+      );
+      res.json({ success: true, message: 'Product deleted successfully' });
+    }
+  );
+});
+
 // Admin: create a user-level mutual fund application for a specific client
 app.post('/api/admin/client/:userId/mutual-funds', authMiddleware, (req, res) => {
   if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
   const { userId } = req.params;
-  const { mutual_fund_id, fund_name, shares_held, purchase_price, current_value, annual_return, approval_status } = req.body;
-  if (!mutual_fund_id || !shares_held || !purchase_price) return res.status(400).json({ error: 'mutual_fund_id, shares_held, purchase_price required' });
-
+  const { service_name, amount, status } = req.body;
+  if (!service_name || !amount) return res.status(400).json({ error: 'service_name and amount required' });
   const id = uuidv4();
-  const status = approval_status || 'pending';
   db.run(
-    'INSERT INTO user_mutual_funds (id, user_id, mutual_fund_id, fund_name, shares_held, purchase_price, current_value, annual_return, approval_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, userId, mutual_fund_id, fund_name, shares_held, purchase_price, current_value || shares_held * purchase_price, annual_return || 0, status],
+    'INSERT INTO financial_transactions (id, user_id, transaction_type, service_name, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime("now"))',
+    [id, userId, 'mutual_fund', service_name, amount, status || 'pending'],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
       const auditId = uuidv4();
-      db.run("INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))", [auditId, req.user.id, 'admin_create_user_mutual_fund', 'user_mutual_fund', id, `Admin ${req.user.id} created mutual fund for user ${userId}: ${fund_name}`], () => {});
+      db.run("INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))", [auditId, req.user.id, 'admin_create_application', 'transaction', id, `Admin created mutual fund application for user ${userId}: ${service_name}`], () => {});
       res.json({ id, message: 'Mutual fund application created for user' });
     }
   );
@@ -1851,49 +1942,33 @@ app.put('/api/admin/applications/:type/:id', authMiddleware, (req, res) => {
 // Admin: Delete a user application
 app.delete('/api/admin/applications/:type/:id', authMiddleware, (req, res) => {
   if (!req.user.is_admin) return res.status(403).json({ error: 'Admins only' });
-  const { type, id } = req.params;
+  const { id } = req.params;
   
-  const tableMap = {
-    investment: 'user_investments',
-    mutual_fund: 'user_mutual_funds',
-    loan: 'user_loans',
-    savings_plan: 'user_savings_plans'
-  };
-  const table = tableMap[type];
-  if (!table) return res.status(400).json({ error: 'Invalid application type' });
-
-  db.run(`DELETE FROM ${table} WHERE id = ?`, [id], function(err) {
+  // Delete from new financial_transactions system
+  db.run('DELETE FROM financial_transactions WHERE id = ?', [id], function(err) {
     if (err) return res.status(500).json({ error: err.message });
+    const auditId = uuidv4();
+    db.run("INSERT INTO audit_logs (id, admin_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))", [auditId, req.user.id, 'delete_application', 'transaction', id, `Deleted application: ${id}`], () => {});
     res.json({ success: true, message: 'Application deleted successfully' });
   });
 });
 
 // Client: Cancel a pending application
 app.delete('/api/user/applications/:type/:id', authMiddleware, (req, res) => {
-  const { type, id } = req.params;
-  const tableMap = {
-    investment: 'user_investments',
-    mutual_fund: 'user_mutual_funds',
-    loan: 'user_loans',
-    savings_plan: 'user_savings_plans'
-  };
-  const table = tableMap[type];
-  if (!table) return res.status(400).json({ error: 'Invalid application type' });
-
-  // Only allow cancelling if status is pending
-  db.get(`SELECT approval_status FROM ${table} WHERE id = ? AND user_id = ?`, [id, req.user.id], (err, row) => {
+  const { id } = req.params;
+  
+  // Check if application exists and belongs to user
+  db.get('SELECT * FROM financial_transactions WHERE id = ? AND user_id = ?', [id, req.user.id], (err, row) => {
     if (err) return res.status(500).json({ error: err.message });
     if (!row) return res.status(404).json({ error: 'Application not found' });
-    if (row.approval_status !== 'pending') return res.status(400).json({ error: 'Only pending applications can be cancelled' });
-
-    db.run(`DELETE FROM ${table} WHERE id = ? AND user_id = ?`, [id, req.user.id], function(err) {
+    if (row.status !== 'pending') return res.status(400).json({ error: 'Only pending applications can be cancelled' });
+    
+    // Cancel the application
+    db.run('UPDATE financial_transactions SET status = ? WHERE id = ? AND user_id = ?', ['cancelled', id, req.user.id], function(err) {
       if (err) return res.status(500).json({ error: err.message });
-      // remove any related transactions
-      db.run('DELETE FROM transactions WHERE service_id = ? AND transaction_type = ?', [id, type], function(txErr) {
-        // ignore txErr for now but log
-        if (txErr) console.error('Error deleting related transactions:', txErr);
-        res.json({ success: true, message: 'Application cancelled successfully' });
-      });
+      const auditId = uuidv4();
+      db.run("INSERT INTO audit_logs (id, user_id, action, target_type, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))", [auditId, req.user.id, 'cancel_application', 'transaction', id, `Cancelled application: ${id}`], () => {});
+      res.json({ success: true, message: 'Application cancelled successfully' });
     });
   });
 });
@@ -1906,11 +1981,4 @@ app.delete('/api/finances/transactions/:id', authMiddleware, (req, res) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json({ success: true, message: 'Transaction deleted successfully' });
   });
-});
-
-app.listen(PORT, () => {
-  console.log(`✅ Server running on port ${PORT}`);
-  console.log(`📦 Database Type: ${DATABASE_TYPE.toUpperCase()}`);
-  console.log(`📁 Database Path: ${DB_PATH}`);
-  console.log(`🔐 JWT secret: ${JWT_SECRET === 'dev-secret' ? 'dev-secret (change in production)' : 'configured'}`);
 });

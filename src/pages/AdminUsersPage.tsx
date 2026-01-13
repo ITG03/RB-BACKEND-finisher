@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Shield, Trash2 } from 'lucide-react';
+import { Shield, Trash2, Eye, DollarSign } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../components/Toast';
 import { useTheme } from '../contexts/ThemeContext';
@@ -13,14 +14,24 @@ interface User {
   created_at: string;
 }
 
+interface UserTransactionSummary {
+  [userId: string]: {
+    total: number;
+    pending: number;
+    paid_out: number;
+  };
+}
+
 export default function AdminUsersPage() {
   const { token } = useAuth();
   const { isDark } = useTheme();
   const { addToast } = useToast();
+  const navigate = useNavigate();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set());
+  const [transactionSummaries, setTransactionSummaries] = useState<UserTransactionSummary>({});
   const API = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
   useEffect(() => {
@@ -37,12 +48,41 @@ export default function AdminUsersPage() {
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
       setUsers(data || []);
+      
+      // Load transaction summaries for each user
+      loadTransactionSummaries(data || []);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load users';
       addToast(message, 'error');
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadTransactionSummaries = async (userList: User[]) => {
+    const summaries: UserTransactionSummary = {};
+    
+    for (const user of userList) {
+      try {
+        const res = await fetch(`${API}/api/finances/transactions/${user.id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        
+        if (res.ok) {
+          const transactions = await res.json();
+          const summary = {
+            total: transactions.length,
+            pending: transactions.filter((t: any) => t.status === 'pending').length,
+            paid_out: transactions.filter((t: any) => t.status === 'paid_out').length,
+          };
+          summaries[user.id] = summary;
+        }
+      } catch (err) {
+        // Silently fail for individual user transaction loads
+      }
+    }
+    
+    setTransactionSummaries(summaries);
   };
 
   const toggleUserSelection = (userId: string) => {
@@ -179,59 +219,87 @@ export default function AdminUsersPage() {
                   <th className={`px-6 py-3 text-left font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>Email</th>
                   <th className={`px-6 py-3 text-left font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>Name</th>
                   <th className={`px-6 py-3 text-left font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>Role</th>
+                  <th className={`px-6 py-3 text-left font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>Transactions</th>
                   <th className={`px-6 py-3 text-left font-semibold ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-brand-alabaster dark:divide-brand-black">
-                {filteredUsers.map((u) => (
-                  <tr key={u.id} className={`${isDark ? 'hover:bg-brand-prussian/40 text-brand-alabaster' : 'hover:bg-brand-alabaster/30 text-brand-prussian'}`}>
-                    <td className="px-6 py-3">
-                      <input
-                        type="checkbox"
-                        checked={selectedUsers.has(u.id)}
-                        onChange={() => toggleUserSelection(u.id)}
-                        className="accent-brand-orange"
-                      />
-                    </td>
-                    <td className="px-6 py-3">{u.email}</td>
-                    <td className="px-6 py-3 opacity-80">{u.full_name || '-'}</td>
-                    <td className="px-6 py-3">
-                      {u.is_admin ? (
-                        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-bold uppercase tracking-wider ${isDark ? 'bg-brand-orange/10 text-brand-orange' : 'bg-brand-prussian text-brand-white'}`}>
-                          <Shield size={12} />
-                          Admin
-                        </span>
-                      ) : (
-                        <span className="opacity-50 text-xs">User</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-3 flex items-center gap-2">
-                      {u.is_admin ? (
+                {filteredUsers.map((u) => {
+                  const txnSummary = transactionSummaries[u.id] || { total: 0, pending: 0, paid_out: 0 };
+                  return (
+                    <tr key={u.id} className={`${isDark ? 'hover:bg-brand-prussian/40 text-brand-alabaster' : 'hover:bg-brand-alabaster/30 text-brand-prussian'}`}>
+                      <td className="px-6 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedUsers.has(u.id)}
+                          onChange={() => toggleUserSelection(u.id)}
+                          className="accent-brand-orange"
+                        />
+                      </td>
+                      <td className="px-6 py-3">{u.email}</td>
+                      <td className="px-6 py-3 opacity-80">{u.full_name || '-'}</td>
+                      <td className="px-6 py-3">
+                        {u.is_admin ? (
+                          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-bold uppercase tracking-wider ${isDark ? 'bg-brand-orange/10 text-brand-orange' : 'bg-brand-prussian text-brand-white'}`}>
+                            <Shield size={12} />
+                            Admin
+                          </span>
+                        ) : (
+                          <span className="opacity-50 text-xs">User</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-3">
+                        <div className="flex items-center gap-2">
+                          <DollarSign size={14} className="opacity-60" />
+                          <span className="text-xs font-medium">
+                            {txnSummary.total > 0 ? (
+                              <>
+                                {txnSummary.total} total
+                                {txnSummary.pending > 0 && <span className="ml-1 text-yellow-500">({txnSummary.pending} pending)</span>}
+                                {txnSummary.paid_out > 0 && <span className="ml-1 text-green-500">({txnSummary.paid_out} paid)</span>}
+                              </>
+                            ) : (
+                              <span className="opacity-50">No transactions</span>
+                            )}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-3 flex items-center gap-2">
                         <button
-                          onClick={() => demoteUser(u.id)}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${isDark ? 'bg-brand-black/40 text-brand-alabaster hover:bg-brand-black' : 'bg-brand-alabaster text-brand-prussian hover:bg-brand-alabaster/80'}`}
+                          onClick={() => navigate(`/admin/user/${u.id}`)}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${isDark ? 'bg-brand-orange/20 text-brand-orange hover:bg-brand-orange/30' : 'bg-brand-orange/10 text-brand-orange hover:bg-brand-orange/20'}`}
+                          title="View user details"
                         >
-                          Demote
+                          <Eye size={12} />
+                          View
                         </button>
-                      ) : (
+                        {u.is_admin ? (
+                          <button
+                            onClick={() => demoteUser(u.id)}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${isDark ? 'bg-brand-black/40 text-brand-alabaster hover:bg-brand-black' : 'bg-brand-alabaster text-brand-prussian hover:bg-brand-alabaster/80'}`}
+                          >
+                            Demote
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => promoteUser(u.id)}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${isDark ? 'bg-brand-orange text-brand-black hover:bg-brand-orange/90' : 'bg-brand-prussian text-brand-white hover:bg-brand-black'}`}
+                          >
+                            <Shield size={12} />
+                            Promote
+                          </button>
+                        )}
                         <button
-                          onClick={() => promoteUser(u.id)}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${isDark ? 'bg-brand-orange text-brand-black hover:bg-brand-orange/90' : 'bg-brand-prussian text-brand-white hover:bg-brand-black'}`}
+                          onClick={() => deleteUser(u.id)}
+                          className={`p-1.5 transition-colors rounded-lg ${isDark ? 'text-brand-orange hover:bg-brand-orange/10' : 'text-brand-black hover:bg-brand-alabaster'}`}
+                          title="Delete user"
                         >
-                          <Shield size={12} />
-                          Promote
+                          <Trash2 size={16} />
                         </button>
-                      )}
-                      <button
-                        onClick={() => deleteUser(u.id)}
-                        className={`p-1.5 transition-colors rounded-lg ${isDark ? 'text-brand-orange hover:bg-brand-orange/10' : 'text-brand-black hover:bg-brand-alabaster'}`}
-                        title="Delete user"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -98,7 +98,8 @@ function Navbar({ title = 'RB COMMONWEALTH', showSearch = true, onSearch }: Navb
                     { label: 'Users', path: '/admin/users', icon: <Users size={14} /> },
                     { label: 'Logs', path: '/admin/audit-logs', icon: <History size={14} /> },
                     { label: 'LMS', path: '/admin/learning', icon: <GraduationCap size={14} /> },
-                    { label: 'Finances', path: '/admin/finances', icon: <DollarSign size={14} /> }
+                    { label: 'Finances', path: '/admin/finances', icon: <DollarSign size={14} /> },
+                    { label: 'Products', path: '/admin/financial-products', icon: <DollarSign size={14} /> }
                   ].map((link) => (
                     <button
                       key={link.path}

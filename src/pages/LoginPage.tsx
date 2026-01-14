@@ -90,7 +90,14 @@ export function LoginPage() {
             </div>
 
             <Button type="submit" disabled={loading} className="w-full">
-              {loading ? 'Signing in...' : 'Sign In'}
+              {loading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
+                  Signing in...
+                </span>
+              ) : (
+                'Sign In'
+              )}
             </Button>
 
             <div className="text-center text-sm text-brand-prussian/70 dark:text-brand-alabaster/70">

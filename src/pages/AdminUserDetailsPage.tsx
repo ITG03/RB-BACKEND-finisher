@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, Trash2, Award, FileText, DollarSign, TrendingUp, PieChart, Briefcase, PiggyBank } from 'lucide-react';
+import { ArrowLeft, Download, Trash2, Award, FileText, DollarSign, TrendingUp, PieChart, Briefcase, PiggyBank, Edit2, Save, X, Lock, Unlock, AlertCircle } from 'lucide-react';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -46,6 +46,9 @@ export default function AdminUserDetailsPage() {
   const [userDetails, setUserDetails] = useState<UserDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [editFormData, setEditFormData] = useState({ full_name: '', email: '' });
+  const [savingProfile, setSavingProfile] = useState(false);
   const [financialData, setFinancialData] = useState<any>({
     applications: [],
     payouts: [],
@@ -68,6 +71,7 @@ export default function AdminUserDetailsPage() {
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
       setUserDetails(data);
+      setEditFormData({ full_name: data.user.full_name, email: data.user.email });
       
       // Load financial data
       loadFinancialData(userId);
@@ -104,6 +108,115 @@ export default function AdminUserDetailsPage() {
         cancellations: [],
         rejections: [],
       });
+    }
+  };
+
+  const startEditingProfile = () => {
+    if (userDetails) {
+      setEditFormData({ full_name: userDetails.user.full_name, email: userDetails.user.email });
+      setIsEditingProfile(true);
+    }
+  };
+
+  const cancelEditingProfile = () => {
+    setIsEditingProfile(false);
+  };
+
+  const saveProfileChanges = async () => {
+    if (!userDetails || !token) return;
+    setSavingProfile(true);
+    try {
+      const res = await fetch(`${API}/api/users/${userDetails.user.id}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          full_name: editFormData.full_name,
+          email: editFormData.email
+        })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      
+      setUserDetails({
+        ...userDetails,
+        user: { ...userDetails.user, full_name: editFormData.full_name, email: editFormData.email }
+      });
+      setIsEditingProfile(false);
+      addToast('User profile updated successfully', 'success');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to update profile';
+      addToast(message, 'error');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const promoteUserToAdmin = async () => {
+    if (!userDetails || !token) return;
+    if (userDetails.user.is_admin) {
+      addToast('User is already an admin', 'info');
+      return;
+    }
+    try {
+      const res = await fetch(`${API}/api/users/${userDetails.user.id}/make-admin`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error(await res.text());
+      
+      setUserDetails({
+        ...userDetails,
+        user: { ...userDetails.user, is_admin: true }
+      });
+      addToast('User promoted to admin', 'success');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to promote user';
+      addToast(message, 'error');
+    }
+  };
+
+  const demoteUserFromAdmin = async () => {
+    if (!userDetails || !token) return;
+    if (!userDetails.user.is_admin) {
+      addToast('User is not an admin', 'info');
+      return;
+    }
+    try {
+      const res = await fetch(`${API}/api/users/${userDetails.user.id}/remove-admin`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error(await res.text());
+      
+      setUserDetails({
+        ...userDetails,
+        user: { ...userDetails.user, is_admin: false }
+      });
+      addToast('User demoted from admin', 'success');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to demote user';
+      addToast(message, 'error');
+    }
+  };
+
+  const deleteUser = async () => {
+    if (!userDetails || !token) return;
+    if (!confirm('Are you sure you want to delete this user and all their data? This action cannot be undone.')) return;
+    
+    try {
+      const res = await fetch(`${API}/api/users/${userDetails.user.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error(await res.text());
+      
+      addToast('User deleted successfully', 'success');
+      navigate('/admin');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to delete user';
+      addToast(message, 'error');
     }
   };
 
@@ -227,24 +340,135 @@ export default function AdminUserDetailsPage() {
 
             {/* User Info */}
             <div className="flex-1">
-              <h1 className={`text-3xl font-bold mb-2 ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>
-                {user.full_name}
-              </h1>
-              <p className={`text-sm mb-4 ${isDark ? 'text-brand-alabaster/70' : 'text-brand-prussian/70'}`}>
-                {user.email}
-              </p>
-              <div className="flex items-center gap-3 flex-wrap">
-                <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                  isDark
-                    ? 'bg-brand-prussian/60 text-brand-white'
-                    : 'bg-brand-alabaster text-brand-prussian'
-                }`}>
-                  {user.is_admin ? 'Administrator' : 'User'}
-                </span>
-                <span className={`text-xs ${isDark ? 'text-brand-alabaster/60' : 'text-brand-prussian/60'}`}>
-                  Joined {new Date(user.created_at).toLocaleDateString()}
-                </span>
-              </div>
+              {isEditingProfile ? (
+                <div className="space-y-4">
+                  <div>
+                    <label className={`block text-sm font-medium mb-1 ${isDark ? 'text-brand-alabaster' : 'text-brand-prussian'}`}>Full Name</label>
+                    <input
+                      type="text"
+                      value={editFormData.full_name}
+                      onChange={(e) => setEditFormData({ ...editFormData, full_name: e.target.value })}
+                      className={`w-full px-3 py-2 rounded-lg border ${
+                        isDark
+                          ? 'bg-brand-prussian border-brand-prussian/60 text-brand-white'
+                          : 'bg-white border-brand-alabaster text-brand-prussian'
+                      } focus:ring-2 focus:ring-brand-orange outline-none`}
+                    />
+                  </div>
+                  <div>
+                    <label className={`block text-sm font-medium mb-1 ${isDark ? 'text-brand-alabaster' : 'text-brand-prussian'}`}>Email</label>
+                    <input
+                      type="email"
+                      value={editFormData.email}
+                      onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
+                      className={`w-full px-3 py-2 rounded-lg border ${
+                        isDark
+                          ? 'bg-brand-prussian border-brand-prussian/60 text-brand-white'
+                          : 'bg-white border-brand-alabaster text-brand-prussian'
+                      } focus:ring-2 focus:ring-brand-orange outline-none`}
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={saveProfileChanges}
+                      disabled={savingProfile}
+                      className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
+                        isDark
+                          ? 'bg-brand-orange text-brand-black hover:bg-brand-orange/90'
+                          : 'bg-brand-orange text-brand-white hover:bg-brand-orange/90'
+                      } disabled:opacity-50`}
+                    >
+                      <Save size={16} />
+                      {savingProfile ? 'Saving...' : 'Save Changes'}
+                    </button>
+                    <button
+                      onClick={cancelEditingProfile}
+                      className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
+                        isDark
+                          ? 'bg-brand-prussian/60 text-brand-white hover:bg-brand-prussian'
+                          : 'bg-brand-alabaster text-brand-prussian hover:bg-brand-alabaster/80'
+                      }`}
+                    >
+                      <X size={16} />
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <h1 className={`text-3xl font-bold mb-2 ${isDark ? 'text-brand-white' : 'text-brand-prussian'}`}>
+                    {user.full_name}
+                  </h1>
+                  <p className={`text-sm mb-4 ${isDark ? 'text-brand-alabaster/70' : 'text-brand-prussian/70'}`}>
+                    {user.email}
+                  </p>
+                  <div className="flex items-center gap-3 flex-wrap mb-4">
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                      isDark
+                        ? 'bg-brand-prussian/60 text-brand-white'
+                        : 'bg-brand-alabaster text-brand-prussian'
+                    }`}>
+                      {user.is_admin ? 'Administrator' : 'User'}
+                    </span>
+                    <span className={`text-xs ${isDark ? 'text-brand-alabaster/60' : 'text-brand-prussian/60'}`}>
+                      Joined {new Date(user.created_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                  
+                  {/* Action Buttons */}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={startEditingProfile}
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                        isDark
+                          ? 'bg-brand-orange/20 text-brand-orange hover:bg-brand-orange/30'
+                          : 'bg-brand-orange/10 text-brand-orange hover:bg-brand-orange/20'
+                      }`}
+                    >
+                      <Edit2 size={14} />
+                      Edit Profile
+                    </button>
+                    
+                    {user.is_admin ? (
+                      <button
+                        onClick={demoteUserFromAdmin}
+                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                          isDark
+                            ? 'bg-brand-black/40 text-brand-alabaster hover:bg-brand-black'
+                            : 'bg-brand-alabaster text-brand-prussian hover:bg-brand-alabaster/80'
+                        }`}
+                      >
+                        <Unlock size={14} />
+                        Demote from Admin
+                      </button>
+                    ) : (
+                      <button
+                        onClick={promoteUserToAdmin}
+                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                          isDark
+                            ? 'bg-brand-orange text-brand-black hover:bg-brand-orange/90'
+                            : 'bg-brand-prussian text-brand-white hover:bg-brand-black'
+                        }`}
+                      >
+                        <Lock size={14} />
+                        Make Admin
+                      </button>
+                    )}
+                    
+                    <button
+                      onClick={deleteUser}
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                        isDark
+                          ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+                          : 'bg-red-100 text-red-600 hover:bg-red-200'
+                      }`}
+                    >
+                      <Trash2 size={14} />
+                      Delete User
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>

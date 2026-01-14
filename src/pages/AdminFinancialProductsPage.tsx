@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Table, Button, Modal, Form, Input, Select, Space, Card, InputNumber, Drawer, Divider, Row, Col, Tag, Empty, Tooltip, Spin, Alert, Tabs, message } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, SearchOutlined, ClearOutlined, DollarOutlined, TrendingUpOutlined, PiggyBankOutlined, ZapOutlined } from '@ant-design/icons';
+import { Table, Button, Modal, Form, Input, Select, Space, Card, InputNumber, Drawer, Divider, Row, Col, Tag, Empty, Tooltip, Spin, Alert, Tabs } from 'antd';
+import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, SearchOutlined, ClearOutlined, DollarOutlined, LineChartOutlined, BankOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../components/Toast';
@@ -38,9 +38,9 @@ interface CalculationPreview {
 
 const PRODUCT_TYPES = [
   { value: 'loan', label: '💰 Loan', icon: DollarOutlined, color: 'blue' },
-  { value: 'mutual_fund', label: '📈 Mutual Fund', icon: TrendingUpOutlined, color: 'green' },
-  { value: 'savings_plan', label: '🏦 Savings Plan', icon: PiggyBankOutlined, color: 'orange' },
-  { value: 'investment', label: '⚡ Investment', icon: ZapOutlined, color: 'purple' }
+  { value: 'mutual_fund', label: '📈 Mutual Fund', icon: LineChartOutlined, color: 'green' },
+  { value: 'savings_plan', label: '🏦 Savings Plan', icon: BankOutlined, color: 'orange' },
+  { value: 'investment', label: '⚡ Investment', icon: ThunderboltOutlined, color: 'purple' }
 ];
 
 export default function AdminFinancialProductsPage() {
@@ -55,7 +55,6 @@ export default function AdminFinancialProductsPage() {
   const [editingProduct, setEditingProduct] = useState<FinancialProduct | null>(null);
   const [productForm] = Form.useForm();
   const [searchText, setSearchText] = useState('');
-  const [filterType, setFilterType] = useState<string | null>(null);
   const [detailDrawer, setDetailDrawer] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<FinancialProduct | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -219,11 +218,6 @@ export default function AdminFinancialProductsPage() {
     setDetailDrawer(true);
   };
 
-  const getProductIcon = (type: string) => {
-    const productType = PRODUCT_TYPES.find(pt => pt.value === type);
-    return productType?.icon;
-  };
-
   const getProductColor = (type: string) => {
     const productType = PRODUCT_TYPES.find(pt => pt.value === type);
     return productType?.color || 'default';
@@ -232,8 +226,7 @@ export default function AdminFinancialProductsPage() {
   const filteredProducts = products.filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(searchText.toLowerCase()) ||
       p.description?.toLowerCase().includes(searchText.toLowerCase());
-    const matchesFilter = !filterType || p.product_type === filterType;
-    return matchesSearch && matchesFilter;
+    return matchesSearch;
   });
 
   const columns: any = [
@@ -241,14 +234,14 @@ export default function AdminFinancialProductsPage() {
       title: 'Product Name',
       dataIndex: 'name',
       key: 'name',
-      render: (text: string, record: FinancialProduct) => (
+      render: (text: string) => (
         <div className="font-semibold">{text}</div>
       )
     },
     {
       title: 'Amount Range',
       key: 'amount_range',
-      render: (_, record: FinancialProduct) => (
+      render: (_: any, record: FinancialProduct) => (
         <div className="text-sm">
           ${(record.min_amount || 0).toLocaleString()} - ${(record.max_amount || 0).toLocaleString()}
         </div>
@@ -279,7 +272,7 @@ export default function AdminFinancialProductsPage() {
     {
       title: 'Actions',
       key: 'actions',
-      render: (_, record: FinancialProduct) => (
+      render: (_: any, record: FinancialProduct) => (
         <Space>
           <Tooltip title="View Details">
             <Button

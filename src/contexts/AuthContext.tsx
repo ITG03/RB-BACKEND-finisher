@@ -58,39 +58,131 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, fullName: string, address?: string) => {
-    const res = await fetch(`${API}/api/signup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, full_name: fullName, address }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Signup failed');
+    // Validate inputs
+    if (!email || !email.trim()) {
+      throw new Error('Email is required');
     }
-    const { user: newUser, token: newToken } = await res.json();
-    setUser(newUser);
-    setToken(newToken);
-    setIsAdmin(Boolean(newUser.is_admin));
-    localStorage.setItem('token', newToken);
-    localStorage.setItem('user', JSON.stringify(newUser));
+    if (!password || password.length < 6) {
+      throw new Error('Password must be at least 6 characters');
+    }
+    if (!fullName || !fullName.trim()) {
+      throw new Error('Full name is required');
+    }
+
+    // Set timeout for signup request
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+    
+    try {
+      const requestBody = JSON.stringify({ 
+        email: email.trim(), 
+        password, 
+        full_name: fullName.trim(), 
+        address: address?.trim() || null 
+      });
+
+      const res = await fetch(`${API}/api/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: requestBody,
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      
+      if (!res.ok) {
+        let errorMsg = 'Signup failed';
+        try {
+          const err = await res.json();
+          errorMsg = err.error || err.message || errorMsg;
+        } catch {
+          errorMsg = `Signup failed with status ${res.status}. Please check your information and try again.`;
+        }
+        throw new Error(errorMsg);
+      }
+
+      const data = await res.json();
+      if (!data.user || !data.token) {
+        throw new Error('Invalid response from server');
+      }
+
+      const newUser = data.user;
+      const newToken = data.token;
+
+      setUser(newUser);
+      setToken(newToken);
+      setIsAdmin(Boolean(newUser.is_admin));
+      localStorage.setItem('token', newToken);
+      localStorage.setItem('user', JSON.stringify(newUser));
+    } catch (error) {
+      clearTimeout(timeoutId);
+      if (error instanceof Error) {
+        if (error.name === 'AbortError') {
+          throw new Error('Signup request timed out. Please check your connection and try again.');
+        }
+        throw error;
+      }
+      throw new Error('An unexpected error occurred during signup');
+    }
   }, [API]);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    const res = await fetch(`${API}/api/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Login failed');
+    // Validate inputs
+    if (!email || !email.trim()) {
+      throw new Error('Email is required');
     }
-    const { user: newUser, token: newToken } = await res.json();
-    setUser(newUser);
-    setToken(newToken);
-    setIsAdmin(Boolean(newUser.is_admin));
-    localStorage.setItem('token', newToken);
-    localStorage.setItem('user', JSON.stringify(newUser));
+    if (!password) {
+      throw new Error('Password is required');
+    }
+
+    // Set timeout for login request
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+    
+    try {
+      const requestBody = JSON.stringify({ email: email.trim(), password });
+      
+      const res = await fetch(`${API}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: requestBody,
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      
+      if (!res.ok) {
+        let errorMsg = 'Login failed';
+        try {
+          const err = await res.json();
+          errorMsg = err.error || err.message || errorMsg;
+        } catch {
+          errorMsg = `Login failed with status ${res.status}. Please check your credentials and try again.`;
+        }
+        throw new Error(errorMsg);
+      }
+      
+      const data = await res.json();
+      if (!data.user || !data.token) {
+        throw new Error('Invalid response from server');
+      }
+      
+      const newUser = data.user;
+      const newToken = data.token;
+      
+      setUser(newUser);
+      setToken(newToken);
+      setIsAdmin(Boolean(newUser.is_admin));
+      localStorage.setItem('token', newToken);
+      localStorage.setItem('user', JSON.stringify(newUser));
+    } catch (error) {
+      clearTimeout(timeoutId);
+      if (error instanceof Error) {
+        if (error.name === 'AbortError') {
+          throw new Error('Login request timed out. Please check your connection and try again.');
+        }
+        throw error;
+      }
+      throw new Error('An unexpected error occurred during login');
+    }
   }, [API]);
 
   const signOut = useCallback(async () => {

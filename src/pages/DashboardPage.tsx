@@ -35,7 +35,7 @@ export default function DashboardPage() {
   const { isDark } = useTheme();
   const { addToast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [fetching, setFetching] = useState(true);
+  const [fetching, setFetching] = useState(false);
 
   const [rates, setRates] = useState<any[]>([]);
   const [commodities, setCommodities] = useState<any[]>([]);
@@ -71,6 +71,7 @@ export default function DashboardPage() {
   ];
 
   useEffect(() => {
+    // Load data in background without blocking render
     const loadAllData = async () => {
       setFetching(true);
       await Promise.all([
@@ -79,12 +80,19 @@ export default function DashboardPage() {
       ]);
       setFetching(false);
     };
-    loadAllData();
+    // Use setTimeout to defer loading until after render
+    const timer = setTimeout(() => {
+      loadAllData();
+    }, 100);
+    return () => clearTimeout(timer);
   }, []);
 
   async function loadForex() {
     try {
-      const res = await fetch(`https://v6.exchangerate-api.com/v6/${EXCHANGE_RATE_KEY}/latest/USD`);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+      const res = await fetch(`https://v6.exchangerate-api.com/v6/${EXCHANGE_RATE_KEY}/latest/USD`, { signal: controller.signal });
+      clearTimeout(timeoutId);
       const data = await res.json();
       if (data.result === 'success') {
         const usdRate = data.conversion_rates['ZMW'] || 26.5;
@@ -104,8 +112,10 @@ export default function DashboardPage() {
 
   async function loadCommodities() {
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
       const fetchAlphaVantage = async (fn: string) => {
-        const res = await fetch(`${BASE_API_URL}/api/commodities/alpha-vantage/${fn}?api_key=${ALPHA_VANTAGE_KEY}`);
+        const res = await fetch(`${BASE_API_URL}/api/commodities/alpha-vantage/${fn}?api_key=${ALPHA_VANTAGE_KEY}`, { signal: controller.signal });
         return res.ok ? res.json() : null;
       };
       const [goldData, copperData, maizeData] = await Promise.all([
@@ -119,6 +129,7 @@ export default function DashboardPage() {
         { name: 'Maize', price: parseFloat(maizeData?.data?.[0]?.value) || 280, unit: 'ton' },
         { name: 'Fuel', price: 29.8, unit: 'L' },
       ]);
+      clearTimeout(timeoutId);
     } catch (e) {
       setCommodities(commodityData);
     }

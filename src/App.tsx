@@ -21,9 +21,7 @@ const AdminAuditLogsPage = lazy(() => import('./pages/AdminAuditLogsPage'));
 const LearningPage = lazy(() => import('./pages/LearningPage'));
 const CourseDetailPage = lazy(() => import('./pages/CourseDetailPage'));
 const AdminLearningPage = lazy(() => import('./pages/AdminLearningPage'));
-const FinancesPage = lazy(() => import('./pages/FinancesPage'));
 const AdminFinancesPage = lazy(() => import('./pages/AdminFinancesPage'));
-const AdminFinancialProductsPage = lazy(() => import('./pages/AdminFinancialProductsPage'));
 const ClientFinancesPage = lazy(() => import('./pages/ClientFinancesPage'));
 const AccountSettingsPage = lazy(() => import('./pages/AccountSettingsPage'));
 
@@ -152,14 +150,6 @@ function App() {
                 element={
                   <AdminRoute>
                     <AdminFinancesPage />
-                  </AdminRoute>
-                }
-              />
-              <Route
-                path="/admin/financial-products"
-                element={
-                  <AdminRoute>
-                    <AdminFinancialProductsPage />
                   </AdminRoute>
                 }
               />
